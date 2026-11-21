@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 20% 96%;
+    --foreground: 30 10% 12%;
+    --card: 40 33% 99%;
+    --card-foreground: 30 10% 12%;
+    --popover: 40 33% 99%;
+    --popover-foreground: 30 10% 12%;
+    --primary: 174 56% 24%;
+    --primary-foreground: 40 33% 98%;
+    --secondary: 36 24% 92%;
+    --secondary-foreground: 30 10% 16%;
+    --muted: 36 18% 93%;
+    --muted-foreground: 28 8% 38%;
+    --accent: 36 30% 90%;
+    --accent-foreground: 30 10% 16%;
+    --destructive: 2 62% 42%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 34 14% 84%;
+    --input: 34 14% 84%;
+    --ring: 174 56% 24%;
+    --radius: 0.7rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+@keyframes spin-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-ring {
+  transform-origin: center;
+  animation: spin-ring 0.7s linear infinite;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-110%);
+  }
+}
+
+.toast-in {
+  animation: toast-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-out {
+  animation: toast-out 0.32s ease-in forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in,
+  .toast-out {
+    animation: none;
+  }
+}
