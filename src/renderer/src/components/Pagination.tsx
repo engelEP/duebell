@@ -18,7 +18,10 @@ export function Pagination({
   const start = (page - 1) * pageSize + 1
   const end = Math.min(total, page * pageSize)
   return (
-    <nav aria-label={copy.pagination.label} className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+    <nav
+      aria-label={copy.pagination.label}
+      className="flex shrink-0 flex-wrap items-center justify-between gap-3"
+    >
       <p className="text-sm text-muted-foreground">{copy.pagination.range(start, end, total)}</p>
       <div className="flex items-center gap-2">
         <Button

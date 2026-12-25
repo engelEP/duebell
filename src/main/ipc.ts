@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { channels } from '../shared/channels'
 import { errorCodes, ValidationError } from '../shared/errors'
-import { parseId, parseReminderDraft, parseReminderPageQuery, parseTemplateDraft, parseTemplatePageQuery } from '../shared/validate'
+import { parseId, parseReminderDraft, parseReminderPageQuery } from '../shared/validate'
 import { applyRestore, cancelRestore, prepareRestore, saveBackup } from './data-files'
 import type { AppDatabase } from './db'
 
@@ -48,28 +48,6 @@ export function registerIpc(
     const updated = db.setPaused(parseId(id), paused)
     emitChanged()
     return updated
-  })
-
-  handle(channels.templatesList, () => db.listTemplates())
-  handle(channels.templatesPage, (input) => db.pageTemplates(parseTemplatePageQuery(input).page))
-  handle(channels.templatesCreate, (input) => {
-    const created = db.createTemplate(parseTemplateDraft(input))
-    emitChanged()
-    return created
-  })
-  handle(channels.templatesUpdate, (id, input) => {
-    const updated = db.updateTemplate(parseId(id), parseTemplateDraft(input))
-    emitChanged()
-    return updated
-  })
-  handle(channels.templatesDelete, (id) => {
-    db.deleteTemplate(parseId(id))
-    emitChanged()
-  })
-  handle(channels.templatesApply, (id) => {
-    const created = db.applyTemplate(parseId(id))
-    emitChanged()
-    return created
   })
 
   handle(channels.settingsGet, () => db.getSettings())

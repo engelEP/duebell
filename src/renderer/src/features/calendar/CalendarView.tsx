@@ -6,7 +6,12 @@ import { MonthCalendar } from '@/components/MonthCalendar'
 import { toast } from '@/components/toast'
 import { copy } from '@/copy'
 import { duebell } from '@/lib/duebell'
-import { blankForm, formFromReminder, reminderDraftFromForm, type FormState } from '@/lib/form-state'
+import {
+  blankForm,
+  formFromReminder,
+  reminderDraftFromForm,
+  type FormState
+} from '@/lib/form-state'
 import { EntityDialog } from '@/features/form/EntityDialog'
 
 export function CalendarView({
@@ -21,7 +26,12 @@ export function CalendarView({
     const now = new Date()
     return { year: now.getFullYear(), month: now.getMonth() + 1 }
   })
-  const [session, setSession] = useState<{ key: string; title: string; initial: FormState; id?: string } | null>(null)
+  const [session, setSession] = useState<{
+    key: string
+    title: string
+    initial: FormState
+    id?: string
+  } | null>(null)
   const entries = useMemo(
     () => buildMonthEntries(reminders, cursor.year, cursor.month, new Date()),
     [reminders, cursor.year, cursor.month]
@@ -77,7 +87,6 @@ export function CalendarView({
         <EntityDialog
           key={session.key}
           open
-          mode="reminder"
           intent={session.id ? 'edit' : 'create'}
           title={session.title}
           initial={session.initial}

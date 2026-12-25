@@ -7,7 +7,11 @@ export interface PageResult<T> {
   total: number
 }
 
-export function pageWindow(total: number, page: number, pageSize: number): { page: number; offset: number } {
+export function pageWindow(
+  total: number,
+  page: number,
+  pageSize: number
+): { page: number; offset: number } {
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   const current = total === 0 ? 1 : Math.min(Math.max(1, Math.floor(page)), pageCount)
   return { page: current, offset: (current - 1) * pageSize }

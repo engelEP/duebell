@@ -1,4 +1,4 @@
-import { cycleOccurrence, deriveStatus, scheduleOf } from '../dates'
+import { cycleOccurrence, deriveStatus, sameCalendarDay, scheduleOf } from '../dates'
 import type { DerivedStatus, Reminder } from '../types'
 
 export type ReminderFilter = 'all' | 'pending' | 'notified' | 'passed' | 'done' | 'paused'
@@ -13,14 +13,6 @@ export function reminderVisibleStatus(reminder: Reminder, now: Date): DerivedSta
       notifiedOccurrence: reminder.notifiedOccurrence
     },
     now
-  )
-}
-
-function sameCalendarDay(left: Date, right: Date): boolean {
-  return (
-    left.getFullYear() === right.getFullYear() &&
-    left.getMonth() === right.getMonth() &&
-    left.getDate() === right.getDate()
   )
 }
 

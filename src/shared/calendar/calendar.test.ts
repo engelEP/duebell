@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { buildMonthEntries } from './calendar'
 import type { Reminder } from '../types'
 
-function reminder(overrides: Pick<Reminder, 'id' | 'name' | 'timeLocal' | 'recurrence'> & Partial<Reminder>): Reminder {
+function reminder(
+  overrides: Pick<Reminder, 'id' | 'name' | 'timeLocal' | 'recurrence'> & Partial<Reminder>
+): Reminder {
   return {
     note: null,
     leadHours: 1,
@@ -12,7 +14,6 @@ function reminder(overrides: Pick<Reminder, 'id' | 'name' | 'timeLocal' | 'recur
     notifiedOccurrence: null,
     notifiedSlot: null,
     completedThrough: null,
-    templateId: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
     ...overrides

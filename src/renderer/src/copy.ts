@@ -11,7 +11,6 @@ export const copy = {
   nav: {
     calendar: 'Calendario',
     reminders: 'Recordatorios',
-    templates: 'Plantillas',
     settings: 'Ajustes'
   },
   calendar: {
@@ -25,7 +24,7 @@ export const copy = {
   reminders: {
     new: 'Nuevo recordatorio',
     emptyTitle: 'Sin recordatorios',
-    emptyBody: 'Crea el primero o usa una plantilla.',
+    emptyBody: 'Crea el primero.',
     emptyFilter: 'Nada coincide con este filtro.',
     emptySearch: 'Nada coincide con la búsqueda.',
     emptySearchBody: 'Prueba con otra palabra o cambia el filtro.',
@@ -43,37 +42,27 @@ export const copy = {
       actions: 'Acciones'
     }
   },
-  templates: {
-    new: 'Nueva plantilla',
-    use: 'Usar',
-    emptyTitle: 'Sin plantillas',
-    emptyBody:
-      'Una plantilla se copia a un recordatorio nuevo. Si la editas o la borras después, los recordatorios ya creados no cambian.',
-    used: 'Recordatorio creado a partir de la plantilla.'
-  },
   settings: {
     openAtLogin: 'Iniciar con el sistema',
-    openAtLoginHelp: 'Con esta opción activa, duebell se abre automáticamente al iniciar sesión en este equipo.',
+    openAtLoginHelp:
+      'Con esta opción activa, duebell se abre automáticamente al iniciar sesión en este equipo.',
     dataTitle: 'Copias y datos',
     dataHelp:
-      'Una copia guarda los recordatorios y las plantillas. Al cargarla, duebell revisa el archivo primero. Solo si es válido te pide confirmación y, entonces, sustituye los datos actuales.',
+      'Una copia guarda los recordatorios. Al cargarla, duebell revisa el archivo primero. Solo si es válido te pide confirmación y, entonces, sustituye los datos actuales.',
     backup: 'Guardar copia',
     restore: 'Cargar copia',
     reset: 'Restablecer',
     resetHelp: 'Vuelve a la configuración base. El inicio con el sistema se conserva.',
     backupSaved: (fileName: string) => `Copia guardada: ${fileName}.`,
-    restored: (reminders: number, templates: number) =>
-      `Datos reemplazados: ${records(reminders, 'recordatorio', 'recordatorios')} y ${records(templates, 'plantilla', 'plantillas')}.`,
+    restored: (reminders: number) =>
+      `Datos reemplazados: ${records(reminders, 'recordatorio', 'recordatorios')}.`,
     resetDone: 'Volvió la configuración base.'
   },
   form: {
     reminderCreate: 'Nuevo recordatorio',
     reminderEdit: 'Editar recordatorio',
-    templateCreate: 'Nueva plantilla',
-    templateEdit: 'Editar plantilla',
     reminderHelp:
       'El primer aviso sale con esas horas de anticipación. En cero, avisa a la hora del evento. Después se repite hasta esa hora.',
-    templateHelp: 'Usarla crea un recordatorio nuevo. Editar la plantilla no cambia los que ya existen.',
     save: 'Guardar',
     saving: 'Guardando…',
     cancel: 'Cancelar',
@@ -144,9 +133,6 @@ export const copy = {
     reminderPaused: 'Recordatorio desactivado.',
     reminderResumed: 'Recordatorio activado.',
     reminderDeleted: 'Recordatorio borrado.',
-    templateCreated: 'Plantilla creada.',
-    templateUpdated: 'Plantilla actualizada.',
-    templateDeleted: 'Plantilla borrada.',
     loginOn: 'El inicio con el sistema quedó activo.',
     loginOff: 'El inicio con el sistema quedó desactivado.',
     notificationFailed: (name: string) => `No se pudo mostrar el aviso de «${name}».`
@@ -160,19 +146,13 @@ export const copy = {
   },
   confirm: {
     reminderTitle: '¿Borrar este recordatorio?',
-    templateTitle: '¿Borrar esta plantilla?',
     reminderBody: (name: string) => `Se borrará «${name}». Esta acción no se puede deshacer.`,
-    templateBody: (name: string) => `Se borrará «${name}». Los recordatorios creados desde ella se quedan.`,
     delete: 'Borrar',
     cancel: 'Cancelar',
     createReminderTitle: '¿Crear este recordatorio?',
     createReminderBody: (name: string) => `Se guardará «${name}».`,
     editReminderTitle: '¿Guardar los cambios de este recordatorio?',
     editReminderBody: (name: string) => `Se actualizará «${name}».`,
-    createTemplateTitle: '¿Crear esta plantilla?',
-    createTemplateBody: (name: string) => `Se guardará «${name}».`,
-    editTemplateTitle: '¿Guardar los cambios de esta plantilla?',
-    editTemplateBody: (name: string) => `Se actualizará «${name}». Los recordatorios ya creados no cambian.`,
     create: 'Crear',
     edit: 'Guardar',
     pauseTitle: '¿Desactivar este recordatorio?',
@@ -181,9 +161,6 @@ export const copy = {
     resumeTitle: '¿Activar este recordatorio?',
     resumeBody: (name: string) => `«${name}» volverá a avisar según su horario.`,
     resume: 'Activar',
-    useTitle: '¿Usar esta plantilla?',
-    useBody: (name: string) => `Se creará un recordatorio nuevo a partir de «${name}».`,
-    use: 'Usar',
     loginOnTitle: '¿Iniciar con el sistema?',
     loginOnBody: 'duebell se abrirá automáticamente al iniciar sesión en este equipo.',
     loginOffTitle: '¿Dejar de iniciar con el sistema?',
@@ -191,15 +168,15 @@ export const copy = {
     loginOn: 'Activar',
     loginOff: 'Desactivar',
     backupTitle: '¿Guardar una copia?',
-    backupBody: 'Se abrirá un diálogo para elegir dónde guardar los recordatorios y las plantillas.',
+    backupBody: 'Se abrirá un diálogo para elegir dónde guardar los recordatorios.',
     backup: 'Guardar copia',
     restoreTitle: '¿Reemplazar los datos con esta copia?',
-    restoreBody: (reminders: number, templates: number, when: string) =>
-      `El archivo es válido: ${records(reminders, 'recordatorio', 'recordatorios')} y ${records(templates, 'plantilla', 'plantillas')}, exportado el ${when}. Si continúas, esos datos sustituyen a los actuales. Si cancelas, no cambia nada.`,
+    restoreBody: (reminders: number, when: string) =>
+      `El archivo es válido: ${records(reminders, 'recordatorio', 'recordatorios')}, exportado el ${when}. Si continúas, esos datos sustituyen a los actuales. Si cancelas, no cambia nada.`,
     restore: 'Reemplazar',
     resetTitle: '¿Volver a la configuración base?',
     resetBody:
-      'Se borran los recordatorios y las plantillas actuales. Vuelven los de la configuración base, los casos de uso listos para usar. El inicio con el sistema se conserva. Esta acción no se puede deshacer.',
+      'Se borran los recordatorios actuales. Vuelven los de la configuración base, los casos de uso listos para usar. El inicio con el sistema se conserva. Esta acción no se puede deshacer.',
     reset: 'Restablecer'
   },
   recurrence: {
@@ -262,7 +239,8 @@ export const copy = {
     internal: 'No se pudo completar la acción.',
     invalid_backup: 'El archivo no es una copia válida de duebell. No se cambió nada.',
     invalid_backup_size: 'La copia supera el tamaño que duebell puede leer. No se cambió nada.',
-    unsupported_backup: 'Esta copia se creó con una versión que duebell no puede leer. No se cambió nada.',
+    unsupported_backup:
+      'Esta copia se creó con una versión que duebell no puede leer. No se cambió nada.',
     restore_missing: 'Vuelve a elegir la copia. No se cambió nada.',
     backup_failed: 'No se pudo guardar la copia. Los datos actuales siguen igual.'
   } satisfies Record<ErrorCode, string>

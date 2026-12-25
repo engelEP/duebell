@@ -73,7 +73,10 @@ export function MonthCalendar({
                 <button
                   type="button"
                   aria-label={label}
-                  className={cn('w-full truncate rounded px-1 py-0.5 text-left text-[11px] leading-4', tones[entry.tone])}
+                  className={cn(
+                    'w-full truncate rounded px-1 py-0.5 text-left text-[11px] leading-4',
+                    tones[entry.tone]
+                  )}
                   onClick={(event) => {
                     event.stopPropagation()
                     onEntryClick(entry.id)
@@ -97,10 +100,22 @@ export function MonthCalendar({
           <Button type="button" variant="outline" size="sm" onClick={onToday}>
             {copy.calendar.today}
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label={copy.calendar.previous} onClick={onPrevious}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={copy.calendar.previous}
+            onClick={onPrevious}
+          >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label={copy.calendar.next} onClick={onNext}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={copy.calendar.next}
+            onClick={onNext}
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -108,7 +123,10 @@ export function MonthCalendar({
       {hasEntries ? null : <p className="text-sm text-muted-foreground">{copy.calendar.empty}</p>}
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border bg-border">
         {copy.weekdays.map((day) => (
-          <div key={day.value} className="bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground">
+          <div
+            key={day.value}
+            className="bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground"
+          >
             {day.short}
           </div>
         ))}

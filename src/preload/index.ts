@@ -31,14 +31,6 @@ const api: DuebellApi = {
       return () => ipcRenderer.removeListener(channels.notificationsFailed, listener)
     }
   },
-  templates: {
-    list: () => invoke(channels.templatesList),
-    page: (query) => invoke(channels.templatesPage, query),
-    create: (draft) => invoke(channels.templatesCreate, draft),
-    update: (id, draft) => invoke(channels.templatesUpdate, id, draft),
-    delete: (id) => invoke(channels.templatesDelete, id),
-    apply: (id) => invoke(channels.templatesApply, id)
-  },
   settings: {
     get: () => invoke(channels.settingsGet),
     setOpenAtLogin: (openAtLogin) => invoke(channels.settingsSetOpenAtLogin, openAtLogin),

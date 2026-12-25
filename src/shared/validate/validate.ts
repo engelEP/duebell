@@ -1,15 +1,18 @@
 import { z } from 'zod'
 import { isRealDate, parseTimeLocal } from '../dates'
 import { errorCodes, isErrorCode, ValidationError, type ErrorCode } from '../errors'
-import {
-  INTERVAL_MONTHS_MAX,
-  LEAD_HOURS_MAX,
-  isAllowedRepeatMinutes
-} from '../fields'
+import { INTERVAL_MONTHS_MAX, LEAD_HOURS_MAX, isAllowedRepeatMinutes } from '../fields'
 import type { ReminderFilter } from '../reminders'
-import type { Recurrence, ReminderDraft, TemplateDraft } from '../types'
+import type { Recurrence, ReminderDraft } from '../types'
 
-const reminderFilters: readonly ReminderFilter[] = ['all', 'pending', 'notified', 'passed', 'done', 'paused']
+const reminderFilters: readonly ReminderFilter[] = [
+  'all',
+  'pending',
+  'notified',
+  'passed',
+  'done',
+  'paused'
+]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -126,9 +129,13 @@ const timeSchema = z.string(coded(errorCodes.invalid_time)).refine((value) => {
   }
 }, coded(errorCodes.invalid_time))
 
-const contentObject = z.object(
+const reminderSchema: z.ZodType<ReminderDraft> = z.object(
   {
-    name: z.string(coded(errorCodes.invalid_name)).trim().min(1, coded(errorCodes.invalid_name)).max(120, coded(errorCodes.invalid_name)),
+    name: z
+      .string(coded(errorCodes.invalid_name))
+      .trim()
+      .min(1, coded(errorCodes.invalid_name))
+      .max(120, coded(errorCodes.invalid_name)),
     note: noteSchema,
     timeLocal: timeSchema,
     leadHours: z
@@ -140,16 +147,11 @@ const contentObject = z.object(
       .number(coded(errorCodes.invalid_repeat))
       .int(coded(errorCodes.invalid_repeat))
       .refine(isAllowedRepeatMinutes, coded(errorCodes.invalid_repeat)),
-    recurrence: recurrenceSchema
+    recurrence: recurrenceSchema,
+    paused: z.boolean(coded(errorCodes.invalid_paused))
   },
   coded(errorCodes.invalid_body)
 )
-
-const contentSchema: z.ZodType<TemplateDraft> = contentObject
-
-const reminderSchema: z.ZodType<ReminderDraft> = contentObject.extend({
-  paused: z.boolean(coded(errorCodes.invalid_paused))
-})
 
 export function parseRecurrence(value: unknown): Recurrence {
   return read(recurrenceSchema, value, errorCodes.invalid_recurrence)
@@ -159,12 +161,9 @@ export function parseReminderDraft(input: unknown): ReminderDraft {
   return read(reminderSchema, input, errorCodes.invalid_body)
 }
 
-export function parseTemplateDraft(input: unknown): TemplateDraft {
-  return read(contentSchema, input, errorCodes.invalid_body)
-}
-
 export function parseId(value: unknown): string {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(value)) throw new ValidationError(errorCodes.invalid_id)
+  if (typeof value !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(value))
+    throw new ValidationError(errorCodes.invalid_id)
   return value
 }
 
@@ -172,18 +171,20 @@ export function parsePage(value: unknown): number {
   return integer(value, errorCodes.invalid_page, 1, 1_000_000)
 }
 
-export function parseReminderPageQuery(value: unknown): { page: number; filter: ReminderFilter; query: string } {
+export function parseReminderPageQuery(value: unknown): {
+  page: number
+  filter: ReminderFilter
+  query: string
+} {
   if (!isRecord(value)) throw new ValidationError(errorCodes.invalid_body)
-  if (typeof value.filter !== 'string' || !reminderFilters.includes(value.filter as ReminderFilter)) {
+  if (
+    typeof value.filter !== 'string' ||
+    !reminderFilters.includes(value.filter as ReminderFilter)
+  ) {
     throw new ValidationError(errorCodes.invalid_filter)
   }
   if (typeof value.query !== 'string') throw new ValidationError(errorCodes.invalid_query)
   const query = value.query.trim()
   if (query.length > 120) throw new ValidationError(errorCodes.invalid_query)
   return { page: parsePage(value.page), filter: value.filter as ReminderFilter, query }
-}
-
-export function parseTemplatePageQuery(value: unknown): { page: number } {
-  if (!isRecord(value)) throw new ValidationError(errorCodes.invalid_body)
-  return { page: parsePage(value.page) }
 }

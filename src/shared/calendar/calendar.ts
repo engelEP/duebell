@@ -62,7 +62,10 @@ export function buildMonthEntries(
     }
   }
   for (const iso of Object.keys(byDay)) {
-    byDay[iso]?.sort((left, right) => left.time.localeCompare(right.time) || left.name.localeCompare(right.name, 'es'))
+    byDay[iso]?.sort(
+      (left, right) =>
+        left.time.localeCompare(right.time) || left.name.localeCompare(right.name, 'es')
+    )
   }
   return byDay
 }

@@ -15,7 +15,6 @@ function reminder(overrides: Pick<Reminder, 'id' | 'name'> & Partial<Reminder>):
     notifiedOccurrence: null,
     notifiedSlot: null,
     completedThrough: null,
-    templateId: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
     recurrence: { kind: 'monthly', daysOfMonth: [12] },
@@ -31,7 +30,9 @@ const items = [
 
 describe('orderedReminders', () => {
   it('matches a name without accents and a note without case', () => {
-    expect(orderedReminders(items, 'all', now, 'nomina').map((item) => item.id)).toEqual(['payroll'])
+    expect(orderedReminders(items, 'all', now, 'nomina').map((item) => item.id)).toEqual([
+      'payroll'
+    ])
     expect(orderedReminders(items, 'all', now, 'MEDIDOR').map((item) => item.id)).toEqual(['power'])
   })
 
@@ -41,7 +42,9 @@ describe('orderedReminders', () => {
   })
 
   it('keeps the status tab and the text together', () => {
-    expect(orderedReminders(items, 'pending', now, 'luz').map((item) => item.id)).toEqual(['dentist'])
+    expect(orderedReminders(items, 'pending', now, 'luz').map((item) => item.id)).toEqual([
+      'dentist'
+    ])
     expect(orderedReminders(items, 'paused', now, 'luz').map((item) => item.id)).toEqual(['power'])
   })
 
@@ -52,8 +55,12 @@ describe('orderedReminders', () => {
       name: 'Luego',
       recurrence: { kind: 'monthly', daysOfMonth: [20] }
     })
-    expect(orderedReminders([today, later], 'pending', now, '').map((item) => item.id)).toEqual(['today'])
-    expect(orderedReminders([today, later], 'all', now, '').map((item) => item.id)).toEqual(['today'])
+    expect(orderedReminders([today, later], 'pending', now, '').map((item) => item.id)).toEqual([
+      'today'
+    ])
+    expect(orderedReminders([today, later], 'all', now, '').map((item) => item.id)).toEqual([
+      'today'
+    ])
   })
 
   it('keeps only today in the notified tab', () => {
@@ -72,8 +79,12 @@ describe('orderedReminders', () => {
       notifiedOccurrence: '2026-11-20T18:00',
       recurrence: { kind: 'monthly', daysOfMonth: [20] }
     })
-    expect(orderedReminders([today, later], 'notified', now, '').map((item) => item.id)).toEqual(['soon'])
-    expect(orderedReminders([today, later], 'all', now, '').map((item) => item.id)).toEqual(['soon'])
+    expect(orderedReminders([today, later], 'notified', now, '').map((item) => item.id)).toEqual([
+      'soon'
+    ])
+    expect(orderedReminders([today, later], 'all', now, '').map((item) => item.id)).toEqual([
+      'soon'
+    ])
   })
 
   it('keeps a notified occurrence from today in the pasado filter', () => {
@@ -90,7 +101,9 @@ describe('orderedReminders', () => {
       notifiedOccurrence: '2026-11-05T09:00',
       recurrence: { kind: 'monthly', daysOfMonth: [5] }
     })
-    expect(orderedReminders([earlier, passed, ...items], 'passed', now, '').map((item) => item.id)).toEqual(['rent'])
+    expect(
+      orderedReminders([earlier, passed, ...items], 'passed', now, '').map((item) => item.id)
+    ).toEqual(['rent'])
   })
 
   it('keeps only today in the done tab and every paused reminder', () => {
@@ -115,11 +128,12 @@ describe('orderedReminders', () => {
       paused: true,
       recurrence: { kind: 'monthly', daysOfMonth: [20] }
     })
-    expect(orderedReminders([doneToday, doneEarlier], 'done', now, '').map((item) => item.id)).toEqual(['paid'])
-    expect(orderedReminders([pausedToday, pausedLater], 'paused', now, '').map((item) => item.id)).toEqual([
-      'later-hold',
-      'hold'
-    ])
+    expect(
+      orderedReminders([doneToday, doneEarlier], 'done', now, '').map((item) => item.id)
+    ).toEqual(['paid'])
+    expect(
+      orderedReminders([pausedToday, pausedLater], 'paused', now, '').map((item) => item.id)
+    ).toEqual(['later-hold', 'hold'])
   })
 
   it('puts the latest update first and breaks a tie by name', () => {
@@ -127,11 +141,8 @@ describe('orderedReminders', () => {
     const newer = reminder({ id: 'newer', name: 'Alfa', updatedAt: '2026-11-03T00:00:00.000Z' })
     const tieLower = reminder({ id: 'alfa', name: 'alfa', updatedAt: '2026-11-01T00:00:00.000Z' })
     const tieUpper = reminder({ id: 'beta', name: 'Beta', updatedAt: '2026-11-01T00:00:00.000Z' })
-    expect(orderedReminders([older, tieUpper, newer, tieLower], 'all', now, '').map((item) => item.id)).toEqual([
-      'newer',
-      'older',
-      'alfa',
-      'beta'
-    ])
+    expect(
+      orderedReminders([older, tieUpper, newer, tieLower], 'all', now, '').map((item) => item.id)
+    ).toEqual(['newer', 'older', 'alfa', 'beta'])
   })
 })

@@ -5,7 +5,10 @@ export const REPEAT_STORED_MINUTES_MAX = REPEAT_HOURS_MAX * 60
 export const INTERVAL_MONTHS_MAX = 12
 
 export function isAllowedRepeatMinutes(value: number): boolean {
-  return value >= 0 && (value <= REPEAT_MINUTES_MAX || (value % 60 === 0 && value <= REPEAT_STORED_MINUTES_MAX))
+  return (
+    value >= 0 &&
+    (value <= REPEAT_MINUTES_MAX || (value % 60 === 0 && value <= REPEAT_STORED_MINUTES_MAX))
+  )
 }
 
 export function boundedDigits(raw: string, max: number, min = 0): string | null {

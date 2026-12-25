@@ -5,7 +5,6 @@ import { copy } from '@/copy'
 import { CalendarView } from '@/features/calendar/CalendarView'
 import { RemindersView } from '@/features/reminders/RemindersView'
 import { SettingsView } from '@/features/settings/SettingsView'
-import { TemplatesView } from '@/features/templates/TemplatesView'
 import { toast } from '@/components/toast'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -60,7 +59,12 @@ export function App(): ReactElement {
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
-            <Button type="button" variant="outline" className="w-fit" onClick={() => void reload().catch(report)}>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-fit"
+              onClick={() => void reload().catch(report)}
+            >
               {copy.app.retry}
             </Button>
           </>
@@ -86,7 +90,6 @@ export function App(): ReactElement {
         <TabsList>
           <TabsTrigger value="calendar">{copy.nav.calendar}</TabsTrigger>
           <TabsTrigger value="reminders">{copy.nav.reminders}</TabsTrigger>
-          <TabsTrigger value="templates">{copy.nav.templates}</TabsTrigger>
           <TabsTrigger value="settings">{copy.nav.settings}</TabsTrigger>
         </TabsList>
       </header>
@@ -98,11 +101,11 @@ export function App(): ReactElement {
       <TabsContent value="calendar" className="mt-0 min-h-0 flex-1 overflow-auto px-5 py-4">
         <CalendarView reminders={reminders} onError={setError} />
       </TabsContent>
-      <TabsContent value="reminders" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4 data-[state=inactive]:hidden">
+      <TabsContent
+        value="reminders"
+        className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4 data-[state=inactive]:hidden"
+      >
         <RemindersView onError={setError} />
-      </TabsContent>
-      <TabsContent value="templates" className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4 data-[state=inactive]:hidden">
-        <TemplatesView onError={setError} />
       </TabsContent>
       <TabsContent value="settings" className="mt-0 min-h-0 flex-1 overflow-auto px-5 py-4">
         <SettingsView
