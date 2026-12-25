@@ -26,6 +26,9 @@ function reminder(id = 'rem-nomina'): Reminder {
     notifiedOccurrence: '2026-11-13T09:00',
     notifiedSlot: '2026-11-13T08:00',
     completedThrough: null,
+    skippedDates: [],
+    seriesId: null,
+    seriesDate: null,
     createdAt: exportedAt,
     updatedAt: exportedAt
   }
@@ -38,8 +41,19 @@ function raw(): Record<string, unknown> {
   >
 }
 
-function rawVersion2(): Record<string, unknown> {
+function rawVersion3(): Record<string, unknown> {
   const value = raw()
+  value.version = 3
+  for (const item of value.reminders as Record<string, unknown>[]) {
+    delete item.skippedDates
+    delete item.seriesId
+    delete item.seriesDate
+  }
+  return value
+}
+
+function rawVersion2(): Record<string, unknown> {
+  const value = rawVersion3()
   value.version = 2
   for (const item of value.reminders as Record<string, unknown>[]) item.templateId = 'tpl-nomina'
   value.templates = [{ id: 'tpl-nomina', name: 'Nómina' }]
@@ -56,7 +70,7 @@ describe('backup', () => {
   it('round-trips a backup and canonicalizes the month days', () => {
     const parsed = parseBackup(serializeBackup(createBackup([reminder()], exportedAt)))
     expect(parsed.format).toBe('duebell-backup')
-    expect(parsed.version).toBe(3)
+    expect(parsed.version).toBe(4)
     expect(parsed.reminders[0]?.recurrence).toEqual({ kind: 'monthly', daysOfMonth: [15, 31] })
     expect(parsed.reminders[0]).toMatchObject({
       id: 'rem-nomina',
@@ -87,6 +101,34 @@ describe('backup', () => {
     expect(() => parseBackup('[]')).toThrow(new ValidationError('invalid_backup'))
   })
 
+  it('reads a version 3 backup, which has no changed days', () => {
+    expect(parseBackup(JSON.stringify(rawVersion3()))).toEqual(parseBackup(JSON.stringify(raw())))
+  })
+
+  it('keeps the changed days of a series and rejects broken ones', () => {
+    const series = { ...reminder(), skippedDates: ['2026-12-31', '2026-12-15'] }
+    const changed: Reminder = {
+      ...reminder('rem-changed'),
+      recurrence: { kind: 'none', date: '2026-12-14' },
+      seriesId: series.id,
+      seriesDate: '2026-12-15'
+    }
+    const parsed = parseBackup(serializeBackup(createBackup([series, changed], exportedAt)))
+    expect(parsed.reminders[0]?.skippedDates).toEqual(['2026-12-15', '2026-12-31'])
+    expect(parsed.reminders[1]).toMatchObject({ seriesId: series.id, seriesDate: '2026-12-15' })
+    const broken: Partial<Reminder>[] = [
+      { skippedDates: ['2026-02-31'] },
+      { skippedDates: ['2026-12-15', '2026-12-15'] },
+      { seriesId: 'other', seriesDate: null },
+      { seriesId: 'other', seriesDate: '2026-12-15' },
+      { recurrence: { kind: 'none', date: '2026-12-14' }, skippedDates: ['2026-12-15'] }
+    ]
+    for (const fields of broken) {
+      const text = serializeBackup(createBackup([{ ...reminder(), ...fields }], exportedAt))
+      expect(() => parseBackup(text)).toThrow(new ValidationError('invalid_backup'))
+    }
+  })
+
   it('reads a version 2 backup and drops the templates', () => {
     const parsed = parseBackup(JSON.stringify(rawVersion2()))
     expect(parsed).toEqual(parseBackup(JSON.stringify(raw())))
@@ -106,8 +148,11 @@ describe('backup', () => {
 
   it('rejects a different version, extra fields, duplicate ids, and invalid values', () => {
     expectCode((value) => {
-      value.version = 4
+      value.version = 5
     }, 'unsupported_backup')
+    expectCode((value) => {
+      value.version = 3
+    }, 'invalid_backup')
     expectCode((value) => {
       value.version = 1
     }, 'invalid_backup')

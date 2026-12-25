@@ -42,6 +42,19 @@ export const copy = {
       actions: 'Acciones'
     }
   },
+  occurrence: {
+    chooseTitle: '¿Qué quieres cambiar?',
+    chooseBody: (name: string, day: string) => `«${name}» se repite. Elegiste el ${day}.`,
+    editOne: 'Solo este evento',
+    editSeries: 'Toda la serie',
+    skipOne: 'Omitir este evento',
+    changedTitle: 'Eventos cambiados',
+    changedDay: (day: string, when: string) => `${day} → ${when}`,
+    skippedDay: (day: string) => `${day} · Omitido`,
+    movedFrom: (day: string) => `Cambiado · era el ${day}`,
+    restore: 'Restaurar',
+    restoreLabel: (day: string) => `Restaurar el ${day}`
+  },
   settings: {
     openAtLogin: 'Iniciar con el sistema',
     openAtLoginHelp:
@@ -61,6 +74,11 @@ export const copy = {
   form: {
     reminderCreate: 'Nuevo recordatorio',
     reminderEdit: 'Editar recordatorio',
+    seriesEdit: 'Editar toda la serie',
+    occurrenceEdit: 'Editar solo este evento',
+    occurrenceHelp: (day: string) =>
+      `Cambia solo el evento del ${day}. El resto de la serie sigue igual.`,
+    changedHelp: (day: string) => `Este evento sustituye al del ${day} de una serie.`,
     reminderHelp:
       'El primer aviso sale con esas horas de anticipación. En cero, avisa a la hora del evento. Después se repite hasta esa hora.',
     save: 'Guardar',
@@ -133,6 +151,9 @@ export const copy = {
     reminderPaused: 'Recordatorio desactivado.',
     reminderResumed: 'Recordatorio activado.',
     reminderDeleted: 'Recordatorio borrado.',
+    occurrenceUpdated: 'Evento cambiado. La serie sigue igual.',
+    occurrenceSkipped: 'Evento omitido. La serie sigue igual.',
+    occurrenceRestored: 'Evento restaurado.',
     loginOn: 'El inicio con el sistema quedó activo.',
     loginOff: 'El inicio con el sistema quedó desactivado.',
     notificationFailed: (name: string) => `No se pudo mostrar el aviso de «${name}».`
@@ -147,12 +168,30 @@ export const copy = {
   confirm: {
     reminderTitle: '¿Borrar este recordatorio?',
     reminderBody: (name: string) => `Se borrará «${name}». Esta acción no se puede deshacer.`,
+    seriesTitle: '¿Borrar toda la serie?',
+    seriesBody: (name: string) =>
+      `Se borrará «${name}» con todos sus eventos, también los que cambiaste por separado. Esta acción no se puede deshacer.`,
+    changedBody: (name: string) =>
+      `Se borrará «${name}». El evento original de la serie seguirá omitido; puedes restaurarlo al editar toda la serie.`,
     delete: 'Borrar',
     cancel: 'Cancelar',
     createReminderTitle: '¿Crear este recordatorio?',
     createReminderBody: (name: string) => `Se guardará «${name}».`,
     editReminderTitle: '¿Guardar los cambios de este recordatorio?',
     editReminderBody: (name: string) => `Se actualizará «${name}».`,
+    editSeriesTitle: '¿Guardar los cambios de toda la serie?',
+    editSeriesBody: (name: string) =>
+      `Se actualizará «${name}» en todas sus fechas. Los eventos que cambiaste por separado no cambian.`,
+    editOccurrenceTitle: '¿Cambiar solo este evento?',
+    editOccurrenceBody: (name: string) =>
+      `Se guardará «${name}» solo para este evento. El resto de la serie sigue igual.`,
+    skipTitle: '¿Omitir este evento?',
+    skipBody: (name: string, day: string) =>
+      `«${name}» no aparecerá ni avisará el ${day}. Puedes restaurarlo al editar toda la serie.`,
+    skip: 'Omitir',
+    restoreDayTitle: '¿Restaurar este evento?',
+    restoreDayBody: (day: string) =>
+      `El ${day} vuelve a la serie. Si lo habías cambiado, se borra ese cambio.`,
     create: 'Crear',
     edit: 'Guardar',
     pauseTitle: '¿Desactivar este recordatorio?',

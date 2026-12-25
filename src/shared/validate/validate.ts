@@ -167,6 +167,12 @@ export function parseId(value: unknown): string {
   return value
 }
 
+export function parseDate(value: unknown): string {
+  if (typeof value !== 'string' || !isRealDate(value))
+    throw new ValidationError(errorCodes.invalid_date)
+  return value
+}
+
 export function parsePage(value: unknown): number {
   return integer(value, errorCodes.invalid_page, 1, 1_000_000)
 }

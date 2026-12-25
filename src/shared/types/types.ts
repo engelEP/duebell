@@ -43,6 +43,11 @@ export interface Reminder extends ReminderDraft {
   notifiedOccurrence: string | null
   notifiedSlot: string | null
   completedThrough: string | null
+  // Days (YYYY-MM-DD) a recurring series leaves out because they were changed or skipped.
+  skippedDates: string[]
+  // Set on a one-off that replaces one day of a series.
+  seriesId: string | null
+  seriesDate: string | null
   createdAt: string
   updatedAt: string
 }

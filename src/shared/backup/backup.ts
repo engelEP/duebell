@@ -1,11 +1,11 @@
 import { isRealDate, parseTimeLocal } from '../dates'
 import { errorCodes, ValidationError } from '../errors'
 import { isReminderStatus, type Reminder, type ReminderDraft, type ReminderStatus } from '../types'
-import { parseId, parseReminderDraft } from '../validate'
+import { parseDate, parseId, parseReminderDraft } from '../validate'
 
 export const BACKUP_FORMAT = 'duebell-backup' as const
-export const BACKUP_VERSION = 3 as const
-type BackupVersion = 1 | 2 | typeof BACKUP_VERSION
+export const BACKUP_VERSION = 4 as const
+type BackupVersion = 1 | 2 | 3 | typeof BACKUP_VERSION
 export const MAX_BACKUP_BYTES = 32 * 1024 * 1024
 export const MAX_BACKUP_RECORDS = 20_000
 
@@ -25,6 +25,9 @@ const REMINDER_KEYS = [
   'notifiedOccurrence',
   'notifiedSlot',
   'completedThrough',
+  'skippedDates',
+  'seriesId',
+  'seriesDate',
   'createdAt',
   'updatedAt'
 ] as const
@@ -33,8 +36,12 @@ const REMINDER_KEYS = [
 const RETIRED_REMINDER_KEYS: Record<BackupVersion, readonly string[]> = {
   1: ['amountCents', 'currency', 'templateId'],
   2: ['templateId'],
-  3: []
+  3: [],
+  4: []
 }
+
+// Fields that versions 1 to 3 did not have.
+const ADDED_REMINDER_FIELDS = { skippedDates: [], seriesId: null, seriesDate: null }
 
 const ROOT_KEYS = ['format', 'version', 'exportedAt', 'reminders'] as const
 
@@ -124,6 +131,9 @@ function reminderRecord(reminder: Reminder): Reminder {
     notifiedOccurrence: reminder.notifiedOccurrence,
     notifiedSlot: reminder.notifiedSlot,
     completedThrough: reminder.completedThrough,
+    skippedDates: reminder.skippedDates,
+    seriesId: reminder.seriesId,
+    seriesDate: reminder.seriesDate,
     createdAt: reminder.createdAt,
     updatedAt: reminder.updatedAt
   }
@@ -184,10 +194,10 @@ function assertRecurrence(value: unknown): void {
 }
 
 function isBackupVersion(value: unknown): value is BackupVersion {
-  return value === 1 || value === 2 || value === BACKUP_VERSION
+  return value === 1 || value === 2 || value === 3 || value === BACKUP_VERSION
 }
 
-function withoutRetiredKeys(
+function currentFields(
   value: Record<string, unknown>,
   version: BackupVersion
 ): Record<string, unknown> {
@@ -196,7 +206,10 @@ function withoutRetiredKeys(
     throw new ValidationError(errorCodes.invalid_backup)
   const next = { ...value }
   for (const key of retired) delete next[key]
-  return next
+  if (version === BACKUP_VERSION) return next
+  if (Object.keys(ADDED_REMINDER_FIELDS).some((key) => Object.hasOwn(next, key)))
+    throw new ValidationError(errorCodes.invalid_backup)
+  return { ...next, ...ADDED_REMINDER_FIELDS }
 }
 
 function draftOf(value: Record<string, unknown>): ReminderDraft {
@@ -215,6 +228,24 @@ function draftOf(value: Record<string, unknown>): ReminderDraft {
   return draft
 }
 
+function parseSkippedDates(value: unknown, recurring: boolean): string[] {
+  if (!Array.isArray(value)) throw new ValidationError(errorCodes.invalid_backup)
+  const dates = value.map(parseDate)
+  if (new Set(dates).size !== dates.length || (dates.length > 0 && !recurring))
+    throw new ValidationError(errorCodes.invalid_backup)
+  return dates.sort()
+}
+
+function parseSeriesLink(
+  value: Record<string, unknown>,
+  recurring: boolean
+): Pick<Reminder, 'seriesId' | 'seriesDate'> {
+  if (value.seriesId === null && value.seriesDate === null)
+    return { seriesId: null, seriesDate: null }
+  if (recurring) throw new ValidationError(errorCodes.invalid_backup)
+  return { seriesId: parseId(value.seriesId), seriesDate: parseDate(value.seriesDate) }
+}
+
 function uniqueIds(ids: string[]): void {
   if (new Set(ids).size !== ids.length) throw new ValidationError(errorCodes.invalid_backup)
 }
@@ -225,7 +256,7 @@ function parseDocument(value: unknown): BackupDocument {
   const { version } = value
   if (!isBackupVersion(version)) throw new ValidationError(errorCodes.unsupported_backup)
   // Versions 1 and 2 also carried templates. The list has to be there, but its contents are ignored.
-  const legacy = version !== BACKUP_VERSION
+  const legacy = version < 3
   assertKeys(value, legacy ? [...ROOT_KEYS, 'templates'] : ROOT_KEYS)
   if (!Array.isArray(value.reminders)) throw new ValidationError(errorCodes.invalid_backup)
   if (legacy && !Array.isArray(value.templates))
@@ -246,9 +277,10 @@ function parseDocument(value: unknown): BackupDocument {
 
 function parseReminder(value: unknown, version: BackupVersion): Reminder {
   if (!isRecord(value)) throw new ValidationError(errorCodes.invalid_backup)
-  const record = withoutRetiredKeys(value, version)
+  const record = currentFields(value, version)
   assertKeys(record, REMINDER_KEYS)
   const draft = draftOf(record)
+  const recurring = draft.recurrence.kind !== 'none'
   return {
     ...draft,
     id: parseId(record.id),
@@ -256,6 +288,8 @@ function parseReminder(value: unknown, version: BackupVersion): Reminder {
     notifiedOccurrence: parseOccurrence(record.notifiedOccurrence),
     notifiedSlot: parseOccurrence(record.notifiedSlot),
     completedThrough: parseOccurrence(record.completedThrough),
+    skippedDates: parseSkippedDates(record.skippedDates, recurring),
+    ...parseSeriesLink(record, recurring),
     createdAt: parseTimestamp(record.createdAt),
     updatedAt: parseTimestamp(record.updatedAt)
   }

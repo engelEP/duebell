@@ -18,6 +18,9 @@ const api: DuebellApi = {
     update: (id, draft) => invoke(channels.remindersUpdate, id, draft),
     delete: (id) => invoke(channels.remindersDelete, id),
     setPaused: (id, paused) => invoke(channels.remindersSetPaused, id, paused),
+    editOccurrence: (id, date, draft) => invoke(channels.remindersEditOccurrence, id, date, draft),
+    skipOccurrence: (id, date) => invoke(channels.remindersSkipOccurrence, id, date),
+    restoreOccurrence: (id, date) => invoke(channels.remindersRestoreOccurrence, id, date),
     onChanged: (callback) => {
       const listener = (): void => callback()
       ipcRenderer.on(channels.remindersChanged, listener)

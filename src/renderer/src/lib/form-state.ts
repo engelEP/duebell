@@ -71,6 +71,11 @@ export function formFromReminder(reminder: Reminder, fallbackDate = todayISO()):
   return next
 }
 
+// The form for one day of a series: a one-off that starts with the values of the series.
+export function formFromOccurrence(series: Reminder, date: string): FormState {
+  return { ...formFromReminder(series), kind: 'none', date, paused: false }
+}
+
 function whole(value: string): number {
   const trimmed = value.trim()
   if (!trimmed) return 0

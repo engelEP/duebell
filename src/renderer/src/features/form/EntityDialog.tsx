@@ -36,9 +36,17 @@ import { Textarea } from '@/components/ui/textarea'
 const columns =
   'grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]'
 
-function confirmCopy(intent: 'create' | 'edit'): { title: string; body: (name: string) => string } {
+export type EditIntent = 'create' | 'edit' | 'series' | 'occurrence'
+
+function confirmCopy(intent: EditIntent): { title: string; body: (name: string) => string } {
   if (intent === 'create') {
     return { title: copy.confirm.createReminderTitle, body: copy.confirm.createReminderBody }
+  }
+  if (intent === 'series') {
+    return { title: copy.confirm.editSeriesTitle, body: copy.confirm.editSeriesBody }
+  }
+  if (intent === 'occurrence') {
+    return { title: copy.confirm.editOccurrenceTitle, body: copy.confirm.editOccurrenceBody }
   }
   return { title: copy.confirm.editReminderTitle, body: copy.confirm.editReminderBody }
 }
@@ -111,14 +119,18 @@ export function EntityDialog({
   open,
   intent,
   title,
+  help = copy.form.reminderHelp,
   initial,
+  children,
   onOpenChange,
   onSubmit
 }: {
   open: boolean
-  intent: 'create' | 'edit'
+  intent: EditIntent
   title: string
+  help?: string
   initial: FormState
+  children?: ReactNode
   onOpenChange: (open: boolean) => void
   onSubmit: (form: FormState) => Promise<void>
 }): ReactElement {
@@ -206,7 +218,7 @@ export function EntityDialog({
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{copy.form.reminderHelp}</DialogDescription>
+          <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
         <form
           className="flex min-h-0 flex-1 flex-col gap-4"
@@ -297,22 +309,24 @@ export function EntityDialog({
                 </Select>
               </Field>
             </div>
-            <Field label={copy.form.recurrence} htmlFor="entity-kind">
-              <Select
-                value={form.kind}
-                onValueChange={(value) => setForm({ ...form, kind: value as FormState['kind'] })}
-              >
-                <SelectTrigger id="entity-kind">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{copy.form.kinds.none}</SelectItem>
-                  <SelectItem value="monthly">{copy.form.kinds.monthly}</SelectItem>
-                  <SelectItem value="everyNMonths">{copy.form.kinds.everyNMonths}</SelectItem>
-                  <SelectItem value="weekly">{copy.form.kinds.weekly}</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
+            {intent === 'occurrence' ? null : (
+              <Field label={copy.form.recurrence} htmlFor="entity-kind">
+                <Select
+                  value={form.kind}
+                  onValueChange={(value) => setForm({ ...form, kind: value as FormState['kind'] })}
+                >
+                  <SelectTrigger id="entity-kind">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{copy.form.kinds.none}</SelectItem>
+                    <SelectItem value="monthly">{copy.form.kinds.monthly}</SelectItem>
+                    <SelectItem value="everyNMonths">{copy.form.kinds.everyNMonths}</SelectItem>
+                    <SelectItem value="weekly">{copy.form.kinds.weekly}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
             {form.kind === 'none' ? (
               <Field label={copy.form.date} htmlFor="entity-date">
                 <Input
@@ -403,14 +417,17 @@ export function EntityDialog({
                 </div>
               </Field>
             ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2">
-              <Label htmlFor="entity-paused">{copy.form.paused}</Label>
-              <Switch
-                id="entity-paused"
-                checked={form.paused}
-                onCheckedChange={(checked) => setForm({ ...form, paused: checked === true })}
-              />
-            </div>
+            {intent === 'occurrence' ? null : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2">
+                <Label htmlFor="entity-paused">{copy.form.paused}</Label>
+                <Switch
+                  id="entity-paused"
+                  checked={form.paused}
+                  onCheckedChange={(checked) => setForm({ ...form, paused: checked === true })}
+                />
+              </div>
+            )}
+            {children}
           </div>
           <div className="flex justify-end gap-2">
             <Button

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { channels } from '../shared/channels'
 import { errorCodes, ValidationError } from '../shared/errors'
-import { parseId, parseReminderDraft, parseReminderPageQuery } from '../shared/validate'
+import { parseDate, parseId, parseReminderDraft, parseReminderPageQuery } from '../shared/validate'
 import { applyRestore, cancelRestore, prepareRestore, saveBackup } from './data-files'
 import type { AppDatabase } from './db'
 
@@ -48,6 +48,22 @@ export function registerIpc(
     const updated = db.setPaused(parseId(id), paused)
     emitChanged()
     return updated
+  })
+
+  handle(channels.remindersEditOccurrence, (id, date, input) => {
+    const created = db.editOccurrence(parseId(id), parseDate(date), parseReminderDraft(input))
+    emitChanged()
+    return created
+  })
+  handle(channels.remindersSkipOccurrence, (id, date) => {
+    const series = db.skipOccurrence(parseId(id), parseDate(date))
+    emitChanged()
+    return series
+  })
+  handle(channels.remindersRestoreOccurrence, (id, date) => {
+    const series = db.restoreOccurrence(parseId(id), parseDate(date))
+    emitChanged()
+    return series
   })
 
   handle(channels.settingsGet, () => db.getSettings())

@@ -47,9 +47,11 @@ The first launch seeds example reminders: monthly accounting and tax dates, payr
 
 On a repeating reminder, marking it done advances the cycle to the next occurrence. A one-off reminder stays done.
 
+A repeating reminder can be changed for one event or for the whole series. Changing one event takes that day out of the series and creates a one-off in its place, with its own date, time, name, and note. An event can also be skipped. Editing the whole series lists the changed days and can restore each one. Deleting the series deletes them too.
+
 A day can hold several reminders, each with its own time. A configured day of 31 is clamped to the last day of a short month.
 
-Settings can save a JSON backup of the reminders. Loading a backup checks the file first, then asks for confirmation and replaces the current data. Backups from earlier versions still load; the templates in them are ignored. Reset restores the seed and keeps the login-at-startup setting.
+Settings can save a JSON backup of the reminders. Loading a backup checks the file first, then asks for confirmation and replaces the current data. Backups from earlier versions still load; the templates in old ones are ignored. Reset restores the seed and keeps the login-at-startup setting.
 
 ## Views
 
@@ -70,7 +72,7 @@ pnpm dist:win
 
 Git hooks live in `.githooks`, and `pnpm install` turns them on. The pre-commit hook runs `pnpm check` (format, types, and tests). The pre-push hook runs `pnpm format:check`. If either one reports formatting, run `pnpm format`.
 
-`pnpm dist` uses electron-builder. macOS produces `dmg` and `zip`, Windows produces an NSIS installer, and Linux produces an AppImage. Build each installer on that operating system. `pnpm dist:win` runs `scripts/build-windows.sh`, which builds only the portable Windows `.exe` from Linux or WSL. Under WSL it leaves the file on the Windows desktop; anywhere else it stays in `release/`. The product name is `duebell`.
+`pnpm dist` uses electron-builder. macOS produces `dmg` and `zip`, Windows produces an NSIS installer, and Linux produces an AppImage. Build each installer on that operating system. `pnpm dist:win` runs `scripts/build-windows.sh`, which builds only the portable Windows `.exe` from Linux or WSL. Under WSL it replaces the file on the Windows desktop, and waits up to five minutes if duebell is open from there; anywhere else it stays in `release/`. The product name is `duebell`.
 
 ## Layout
 

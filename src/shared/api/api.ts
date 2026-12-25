@@ -15,6 +15,9 @@ export interface DuebellApi {
     update: (id: string, draft: ReminderDraft) => Promise<Reminder>
     delete: (id: string) => Promise<void>
     setPaused: (id: string, paused: boolean) => Promise<Reminder>
+    editOccurrence: (id: string, date: string, draft: ReminderDraft) => Promise<Reminder>
+    skipOccurrence: (id: string, date: string) => Promise<Reminder>
+    restoreOccurrence: (id: string, date: string) => Promise<Reminder>
     onChanged: (callback: () => void) => () => void
     onNotificationFailed: (callback: (name: string) => void) => () => void
   }

@@ -17,6 +17,8 @@ export interface MonthEntry {
   name: string
   time: string
   tone: EntryTone
+  // The day of the series this entry replaces, if any.
+  movedFrom: string | null
 }
 
 export function entryTone(reminder: Reminder, key: string, now: Date): EntryTone {
@@ -56,7 +58,8 @@ export function buildMonthEntries(
         id: reminder.id,
         name: reminder.name,
         time: reminder.timeLocal,
-        tone: entryTone(reminder, key, now)
+        tone: entryTone(reminder, key, now),
+        movedFrom: reminder.seriesDate
       }
       byDay[iso] = [...(byDay[iso] ?? []), entry]
     }

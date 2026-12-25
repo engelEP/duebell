@@ -5,6 +5,7 @@ import {
   occurrenceKey,
   recurrenceKey,
   scheduleOf,
+  seriesOccurrence,
   seriesRecurrence
 } from '../shared/dates'
 import { errorCodes, ValidationError } from '../shared/errors'
@@ -35,6 +36,9 @@ interface ReminderRow {
   notified_occurrence: string | null
   notified_slot: string | null
   completed_through: string | null
+  skipped_json: string
+  series_id: string | null
+  series_date: string | null
   created_at: string
   updated_at: string
 }
@@ -45,6 +49,9 @@ export interface AppDatabase {
   createReminder: (draft: ReminderDraft) => Reminder
   updateReminder: (id: string, draft: ReminderDraft) => Reminder
   deleteReminder: (id: string) => void
+  editOccurrence: (id: string, date: string, draft: ReminderDraft) => Reminder
+  skipOccurrence: (id: string, date: string) => Reminder
+  restoreOccurrence: (id: string, date: string) => Reminder
   settleElapsed: (at?: Date) => number
   markNotified: (id: string, key: string, slot: string) => void
   setPaused: (id: string, paused: boolean) => Reminder
@@ -90,6 +97,9 @@ function mapReminder(row: ReminderRow): Reminder {
     notifiedOccurrence: row.notified_occurrence,
     notifiedSlot: row.notified_slot,
     completedThrough: row.completed_through,
+    skippedDates: JSON.parse(row.skipped_json) as string[],
+    seriesId: row.series_id,
+    seriesDate: row.series_date,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
@@ -151,6 +161,9 @@ export function openDatabase(filePath: string, options: DatabaseOptions = {}): A
       notified_occurrence TEXT,
       notified_slot TEXT,
       completed_through TEXT,
+      skipped_json TEXT NOT NULL DEFAULT '[]',
+      series_id TEXT,
+      series_date TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -164,6 +177,9 @@ export function openDatabase(filePath: string, options: DatabaseOptions = {}): A
   ).run()
   addColumn(db, 'repeat_minutes', 'repeat_minutes INTEGER NOT NULL DEFAULT 0')
   addColumn(db, 'notified_slot', 'notified_slot TEXT')
+  addColumn(db, 'skipped_json', `skipped_json TEXT NOT NULL DEFAULT '[]'`)
+  addColumn(db, 'series_id', 'series_id TEXT')
+  addColumn(db, 'series_date', 'series_date TEXT')
   retireLeadDays(db)
   dropColumn(db, 'amount_cents')
   dropColumn(db, 'currency')
@@ -186,8 +202,8 @@ export function openDatabase(filePath: string, options: DatabaseOptions = {}): A
     INSERT INTO reminders (
       id, name, note, time_local, lead_hours, repeat_minutes,
       recurrence_json, paused, status, notified_occurrence, notified_slot, completed_through,
-      created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      skipped_json, series_id, series_date, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   function allReminders(): Reminder[] {
@@ -232,15 +248,7 @@ export function openDatabase(filePath: string, options: DatabaseOptions = {}): A
     rememberEmptyRestore(false)
     const id = crypto.randomUUID()
     const timestamp = clock().toISOString()
-    db.prepare(
-      `
-      INSERT INTO reminders (
-        id, name, note, time_local, lead_hours, repeat_minutes,
-        recurrence_json, paused, status, notified_occurrence, notified_slot, completed_through,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?)
-    `
-    ).run(
+    insertReminderRow.run(
       id,
       draft.name,
       draft.note,
@@ -250,10 +258,30 @@ export function openDatabase(filePath: string, options: DatabaseOptions = {}): A
       JSON.stringify(draft.recurrence),
       draft.paused ? 1 : 0,
       reminderStatus.pending,
+      null,
+      null,
+      null,
+      '[]',
+      null,
+      null,
       timestamp,
       timestamp
     )
     return requiredReminder(id)
+  }
+
+  function saveSkippedDates(id: string, dates: string[]): void {
+    db.prepare('UPDATE reminders SET skipped_json = ?, updated_at = ? WHERE id = ?').run(
+      JSON.stringify([...dates].sort()),
+      clock().toISOString(),
+      id
+    )
+  }
+
+  function requiredOccurrence(series: Reminder, date: string): Date {
+    const occurrence = seriesOccurrence(scheduleOf(series), date)
+    if (!occurrence) throw new ValidationError(errorCodes.not_found)
+    return occurrence
   }
 
   return {
@@ -263,39 +291,113 @@ export function openDatabase(filePath: string, options: DatabaseOptions = {}): A
     createReminder,
     updateReminder: (id, draft) => {
       const current = requiredReminder(id)
+      const recurring = draft.recurrence.kind !== 'none'
       const sameSchedule =
         current.timeLocal === draft.timeLocal &&
         current.leadHours === draft.leadHours &&
         recurrenceKey(seriesRecurrence(current.recurrence, new Date(current.createdAt))) ===
           recurrenceKey(seriesRecurrence(draft.recurrence, new Date(current.createdAt)))
-      db.prepare(
-        `
+      withTransaction(() => {
+        db.prepare(
+          `
         UPDATE reminders SET
           name = ?, note = ?, time_local = ?,
           lead_hours = ?, repeat_minutes = ?, recurrence_json = ?, paused = ?,
-          status = ?, notified_occurrence = ?, notified_slot = ?, completed_through = ?, updated_at = ?
+          status = ?, notified_occurrence = ?, notified_slot = ?, completed_through = ?,
+          skipped_json = ?, series_id = ?, series_date = ?, updated_at = ?
         WHERE id = ?
       `
-      ).run(
-        draft.name,
-        draft.note,
-        draft.timeLocal,
-        draft.leadHours,
-        draft.repeatMinutes,
-        JSON.stringify(draft.recurrence),
-        draft.paused ? 1 : 0,
-        sameSchedule ? current.status : reminderStatus.pending,
-        sameSchedule ? current.notifiedOccurrence : null,
-        sameSchedule ? current.notifiedSlot : null,
-        sameSchedule ? current.completedThrough : null,
-        clock().toISOString(),
-        id
-      )
+        ).run(
+          draft.name,
+          draft.note,
+          draft.timeLocal,
+          draft.leadHours,
+          draft.repeatMinutes,
+          JSON.stringify(draft.recurrence),
+          draft.paused ? 1 : 0,
+          sameSchedule ? current.status : reminderStatus.pending,
+          sameSchedule ? current.notifiedOccurrence : null,
+          sameSchedule ? current.notifiedSlot : null,
+          sameSchedule ? current.completedThrough : null,
+          JSON.stringify(recurring ? current.skippedDates : []),
+          recurring ? null : current.seriesId,
+          recurring ? null : current.seriesDate,
+          clock().toISOString(),
+          id
+        )
+        // A one-off has no days to leave out, so the days changed on their own stand alone.
+        if (!recurring)
+          db.prepare(
+            'UPDATE reminders SET series_id = NULL, series_date = NULL WHERE series_id = ?'
+          ).run(id)
+      })
       return requiredReminder(id)
     },
     deleteReminder: (id) => {
-      const result = db.prepare('DELETE FROM reminders WHERE id = ?').run(id)
-      if (Number(result.changes) === 0) throw new ValidationError(errorCodes.not_found)
+      requiredReminder(id)
+      // Deleting a series also deletes the days that were changed on their own.
+      db.prepare('DELETE FROM reminders WHERE id = ? OR series_id = ?').run(id, id)
+    },
+    // The day leaves the series and a linked one-off takes its place.
+    editOccurrence: (id, date, draft) => {
+      const series = requiredReminder(id)
+      const occurrence = requiredOccurrence(series, date)
+      if (draft.recurrence.kind !== 'none') throw new ValidationError(errorCodes.invalid_recurrence)
+      // Renaming an occurrence that was already announced must not announce it again.
+      const key = occurrenceKey(occurrence)
+      const announced =
+        series.notifiedOccurrence !== null &&
+        series.notifiedOccurrence >= key &&
+        draft.recurrence.date === date &&
+        draft.timeLocal === series.timeLocal &&
+        draft.leadHours === series.leadHours
+      let created: Reminder | undefined
+      withTransaction(() => {
+        saveSkippedDates(id, [...series.skippedDates, date])
+        created = createReminder(draft)
+        db.prepare(
+          `UPDATE reminders SET series_id = ?, series_date = ?, status = ?,
+             notified_occurrence = ?, notified_slot = ? WHERE id = ?`
+        ).run(
+          id,
+          date,
+          announced ? reminderStatus.notified : reminderStatus.pending,
+          announced ? key : null,
+          announced && series.notifiedOccurrence === key ? series.notifiedSlot : null,
+          created.id
+        )
+      })
+      return requiredReminder(created!.id)
+    },
+    skipOccurrence: (id, date) => {
+      const series = requiredReminder(id)
+      requiredOccurrence(series, date)
+      saveSkippedDates(id, [...series.skippedDates, date])
+      return requiredReminder(id)
+    },
+    restoreOccurrence: (id, date) => {
+      const series = requiredReminder(id)
+      if (!series.skippedDates.includes(date)) throw new ValidationError(errorCodes.not_found)
+      const replacement = allReminders().find(
+        (item) => item.seriesId === id && item.seriesDate === date
+      )
+      const key = `${date}T${series.timeLocal}`
+      // The replacement may have announced this same event already.
+      const announced =
+        replacement?.notifiedOccurrence === key &&
+        (series.notifiedOccurrence === null || series.notifiedOccurrence < key)
+      withTransaction(() => {
+        if (announced)
+          db.prepare(
+            'UPDATE reminders SET status = ?, notified_occurrence = ?, notified_slot = ? WHERE id = ?'
+          ).run(reminderStatus.notified, key, replacement.notifiedSlot, id)
+        db.prepare('DELETE FROM reminders WHERE series_id = ? AND series_date = ?').run(id, date)
+        saveSkippedDates(
+          id,
+          series.skippedDates.filter((item) => item !== date)
+        )
+      })
+      return requiredReminder(id)
     },
     settleElapsed: (at = clock()) => {
       const mark = db.prepare(
@@ -379,6 +481,9 @@ export function openDatabase(filePath: string, options: DatabaseOptions = {}): A
             item.notifiedOccurrence,
             item.notifiedSlot,
             item.completedThrough,
+            JSON.stringify(item.skippedDates),
+            item.seriesId,
+            item.seriesDate,
             item.createdAt,
             item.updatedAt
           )

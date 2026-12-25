@@ -1,4 +1,4 @@
-import { todayISO } from '@shared/dates'
+import { cycleOccurrence, scheduleOf, todayISO } from '@shared/dates'
 import type { ReminderFilter } from '@shared/reminders'
 import type { Reminder } from '@shared/types'
 import { Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
@@ -24,6 +24,7 @@ import { copy } from '@/copy'
 import { duebell, errorText } from '@/lib/duebell'
 import { useServerPage } from '@/lib/use-server-page'
 import {
+  formatDay,
   formatLead,
   formatNext,
   formatRecurrence,
@@ -31,17 +32,32 @@ import {
   formatStamp,
   visibleStatus
 } from '@/lib/format'
-import {
-  blankForm,
-  formFromReminder,
-  reminderDraftFromForm,
-  type FormState
-} from '@/lib/form-state'
+import { blankForm, reminderDraftFromForm, type FormState } from '@/lib/form-state'
 import { EntityDialog } from '@/features/form/EntityDialog'
+import { ReminderEditor, type EditTarget } from '@/features/form/ReminderEditor'
 
 const SEARCH_DELAY_MS = 2000
 
 type Pending = { type: 'pause'; reminder: Reminder } | { type: 'delete'; reminder: Reminder }
+
+// The list shows today's event of each series. A paused series has no day to pick.
+function pickedDay(reminder: Reminder, now: Date): string | null {
+  if (reminder.paused) return null
+  const cycle = cycleOccurrence(scheduleOf(reminder), now)
+  return cycle ? todayISO(cycle) : null
+}
+
+function deleteCopy(reminder: Reminder): { title: string; body: string } {
+  if (reminder.recurrence.kind !== 'none') {
+    return { title: copy.confirm.seriesTitle, body: copy.confirm.seriesBody(reminder.name) }
+  }
+  return {
+    title: copy.confirm.reminderTitle,
+    body: reminder.seriesId
+      ? copy.confirm.changedBody(reminder.name)
+      : copy.confirm.reminderBody(reminder.name)
+  }
+}
 
 function confirmDetails(pending: Pending): {
   title: string
@@ -66,8 +82,7 @@ function confirmDetails(pending: Pending): {
           }
     case 'delete':
       return {
-        title: copy.confirm.reminderTitle,
-        body: copy.confirm.reminderBody(pending.reminder.name),
+        ...deleteCopy(pending.reminder),
         confirmLabel: copy.confirm.delete,
         destructive: true
       }
@@ -84,12 +99,8 @@ export function RemindersView({
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [pending, setPending] = useState<Pending | null>(null)
-  const [session, setSession] = useState<{
-    key: string
-    title: string
-    initial: FormState
-    id?: string
-  } | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [target, setTarget] = useState<EditTarget | null>(null)
   const result = useServerPage(
     page,
     setPage,
@@ -125,13 +136,10 @@ export function RemindersView({
   }
 
   async function save(form: FormState): Promise<void> {
-    const reminderDraft = reminderDraftFromForm(form)
-    const editing = session?.id
-    if (editing) await duebell().reminders.update(editing, reminderDraft)
-    else await duebell().reminders.create(reminderDraft)
+    await duebell().reminders.create(reminderDraftFromForm(form))
     setPage(1)
     onError(null)
-    toast.success(editing ? copy.toasts.reminderUpdated : copy.toasts.reminderCreated)
+    toast.success(copy.toasts.reminderCreated)
   }
 
   const searchPending = draft.trim() !== query
@@ -177,16 +185,7 @@ export function RemindersView({
             {copy.filters.help[filter]}
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={() =>
-            setSession({
-              key: `new-${Date.now()}`,
-              title: copy.form.reminderCreate,
-              initial: blankForm(todayISO())
-            })
-          }
-        >
+        <Button type="button" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" />
           {copy.reminders.new}
         </Button>
@@ -233,7 +232,14 @@ export function RemindersView({
                       ) : null}
                     </TableCell>
                     <TableCell>{formatNext(reminder, now)}</TableCell>
-                    <TableCell>{formatRecurrence(reminder.recurrence)}</TableCell>
+                    <TableCell>
+                      <div>{formatRecurrence(reminder.recurrence)}</div>
+                      {reminder.seriesDate ? (
+                        <div className="text-xs text-muted-foreground">
+                          {copy.occurrence.movedFrom(formatDay(reminder.seriesDate))}
+                        </div>
+                      ) : null}
+                    </TableCell>
                     <TableCell>
                       <div>{formatLead(reminder.leadHours)}</div>
                       <div className="text-xs text-muted-foreground">
@@ -257,14 +263,7 @@ export function RemindersView({
                             variant="ghost"
                             size="icon"
                             aria-label={copy.actions.edit}
-                            onClick={() =>
-                              setSession({
-                                key: `edit-${reminder.id}-${Date.now()}`,
-                                title: copy.form.reminderEdit,
-                                initial: formFromReminder(reminder),
-                                id: reminder.id
-                              })
-                            }
+                            onClick={() => setTarget({ reminder, date: pickedDay(reminder, now) })}
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
@@ -314,17 +313,22 @@ export function RemindersView({
           onPageChange={setPage}
         />
       ) : null}
-      {session ? (
+      {creating ? (
         <EntityDialog
-          key={session.key}
           open
-          intent={session.id ? 'edit' : 'create'}
-          title={session.title}
-          initial={session.initial}
-          onOpenChange={(open) => {
-            if (!open) setSession(null)
-          }}
+          intent="create"
+          title={copy.form.reminderCreate}
+          initial={blankForm(todayISO())}
+          onOpenChange={setCreating}
           onSubmit={save}
+        />
+      ) : null}
+      {target ? (
+        <ReminderEditor
+          target={target}
+          onClose={() => setTarget(null)}
+          onSaved={() => setPage(1)}
+          onError={onError}
         />
       ) : null}
       <ConfirmDialog

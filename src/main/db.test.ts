@@ -7,7 +7,7 @@ import { parseBackup, serializeBackup } from '../shared/backup'
 import { ValidationError } from '../shared/errors'
 import { PAGE_SIZE } from '../shared/paginate'
 import { orderedReminders } from '../shared/reminders'
-import { reminderStatus, type ReminderDraft } from '../shared/types'
+import { reminderStatus, type Reminder, type ReminderDraft } from '../shared/types'
 import { openDatabase, type AppDatabase } from './db'
 import { seedItems } from './seed'
 
@@ -149,6 +149,108 @@ describe('database', () => {
     expect(editedReminder.createdAt).toBe(reminder.createdAt)
     expect(editedReminder.updatedAt > reminder.updatedAt).toBe(true)
     expect(db.pageReminders(1, 'all', '').items[0]?.id).toBe(reminder.id)
+  })
+
+  describe('one day of a series', () => {
+    const day = '2026-11-20'
+
+    function series(database: AppDatabase): Reminder {
+      const found = database.listReminders().find((item) => item.name === 'Transferencias')
+      if (!found) throw new Error('Missing transfers seed.')
+      return found
+    }
+
+    function move(database: AppDatabase, fields: Partial<ReminderDraft> = {}): Reminder {
+      const base = series(database)
+      return database.editOccurrence(base.id, day, {
+        ...base,
+        recurrence: { kind: 'none', date: '2026-11-19' },
+        ...fields
+      })
+    }
+
+    it('changes one day and leaves the series alone', () => {
+      const database = open()
+      const before = series(database)
+      const moved = move(database, { name: 'Transferencias (feriado)', timeLocal: '11:00' })
+      expect(moved).toMatchObject({
+        name: 'Transferencias (feriado)',
+        timeLocal: '11:00',
+        recurrence: { kind: 'none', date: '2026-11-19' },
+        seriesId: before.id,
+        seriesDate: day
+      })
+      expect(series(database)).toMatchObject({
+        timeLocal: '09:00',
+        recurrence: before.recurrence,
+        skippedDates: [day]
+      })
+    })
+
+    it('skips and restores a day, and drops the event that replaced it', () => {
+      const database = open()
+      const { id } = series(database)
+      expect(database.skipOccurrence(id, day).skippedDates).toEqual([day])
+      expect(() => database.skipOccurrence(id, day)).toThrow(new ValidationError('not_found'))
+      expect(database.restoreOccurrence(id, day).skippedDates).toEqual([])
+      const moved = move(database)
+      database.restoreOccurrence(id, day)
+      expect(database.listReminders().some((item) => item.id === moved.id)).toBe(false)
+      expect(() => database.restoreOccurrence(id, day)).toThrow(new ValidationError('not_found'))
+    })
+
+    it('rejects a day outside the series and a repeating replacement', () => {
+      const database = open()
+      const base = series(database)
+      expect(() => database.skipOccurrence(base.id, '2026-11-19')).toThrow(
+        new ValidationError('not_found')
+      )
+      expect(() => database.editOccurrence(base.id, day, base)).toThrow(
+        new ValidationError('invalid_recurrence')
+      )
+      expect(series(database).skippedDates).toEqual([])
+      expect(database.listReminders()).toHaveLength(seedItems.length)
+    })
+
+    it('does not announce an event again when only its name changes', () => {
+      const database = open()
+      const { id } = series(database)
+      database.markNotified(id, `${day}T09:00`, `${day}T08:00`)
+      const renamed = move(database, { name: 'Otro', recurrence: { kind: 'none', date: day } })
+      expect(renamed).toMatchObject({ status: 'notified', notifiedSlot: `${day}T08:00` })
+    })
+
+    it('keeps changed days when the series is edited and backed up', () => {
+      const database = open()
+      const moved = move(database)
+      const base = series(database)
+      database.updateReminder(base.id, { ...base, timeLocal: '10:00' })
+      database.replaceFromBackup(database.exportSnapshot())
+      expect(series(database)).toMatchObject({ timeLocal: '10:00', skippedDates: [day] })
+      expect(database.listReminders().find((item) => item.id === moved.id)?.seriesId).toBe(base.id)
+    })
+
+    it('deletes the changed days with the series', () => {
+      const database = open()
+      move(database)
+      database.deleteReminder(series(database).id)
+      expect(database.listReminders()).toHaveLength(seedItems.length - 1)
+    })
+
+    it('lets the changed days stand alone once the series stops repeating', () => {
+      const database = open()
+      const moved = move(database, { name: 'Cambiado' })
+      const base = series(database)
+      const once = database.updateReminder(base.id, {
+        ...base,
+        recurrence: { kind: 'none', date: day }
+      })
+      expect(once.skippedDates).toEqual([])
+      expect(database.listReminders().find((item) => item.id === moved.id)).toMatchObject({
+        seriesId: null,
+        seriesDate: null
+      })
+    })
   })
 
   it('migrates stored lead days, money, and templates', () => {
