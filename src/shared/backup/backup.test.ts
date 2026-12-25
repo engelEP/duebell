@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Reminder, Template } from '../types'
+import type { Reminder } from '../types'
 import { ValidationError, type ErrorCode } from '../errors'
 import {
   MAX_BACKUP_BYTES,
@@ -12,7 +12,7 @@ import {
 
 const exportedAt = '2026-11-12T18:30:00.000Z'
 
-function template(id = 'tpl-nomina'): Template {
+function reminder(id = 'rem-nomina'): Reminder {
   return {
     id,
     name: 'Nómina',
@@ -21,26 +21,43 @@ function template(id = 'tpl-nomina'): Template {
     leadHours: 1,
     repeatMinutes: 15,
     recurrence: { kind: 'monthly', daysOfMonth: [31, 15] },
-    createdAt: exportedAt,
-    updatedAt: exportedAt
-  }
-}
-
-function reminder(id = 'rem-nomina', templateId: string | null = 'tpl-nomina'): Reminder {
-  return {
-    ...template('ignored'),
-    id,
     paused: false,
     status: 'notified',
     notifiedOccurrence: '2026-11-13T09:00',
     notifiedSlot: '2026-11-13T08:00',
     completedThrough: null,
-    templateId
+    skippedDates: [],
+    seriesId: null,
+    seriesDate: null,
+    createdAt: exportedAt,
+    updatedAt: exportedAt
   }
 }
 
 function raw(): Record<string, unknown> {
-  return JSON.parse(serializeBackup(createBackup([reminder()], [template()], exportedAt))) as Record<string, unknown>
+  return JSON.parse(serializeBackup(createBackup([reminder()], exportedAt))) as Record<
+    string,
+    unknown
+  >
+}
+
+function rawVersion3(): Record<string, unknown> {
+  const value = raw()
+  value.version = 3
+  for (const item of value.reminders as Record<string, unknown>[]) {
+    delete item.skippedDates
+    delete item.seriesId
+    delete item.seriesDate
+  }
+  return value
+}
+
+function rawVersion2(): Record<string, unknown> {
+  const value = rawVersion3()
+  value.version = 2
+  for (const item of value.reminders as Record<string, unknown>[]) item.templateId = 'tpl-nomina'
+  value.templates = [{ id: 'tpl-nomina', name: 'Nómina' }]
+  return value
 }
 
 function expectCode(mutate: (value: Record<string, unknown>) => void, code: ErrorCode): void {
@@ -51,20 +68,19 @@ function expectCode(mutate: (value: Record<string, unknown>) => void, code: Erro
 
 describe('backup', () => {
   it('round-trips a backup and canonicalizes the month days', () => {
-    const parsed = parseBackup(serializeBackup(createBackup([reminder()], [template()], exportedAt)))
+    const parsed = parseBackup(serializeBackup(createBackup([reminder()], exportedAt)))
     expect(parsed.format).toBe('duebell-backup')
-    expect(parsed.version).toBe(2)
-    expect(parsed.templates[0]?.recurrence).toEqual({ kind: 'monthly', daysOfMonth: [15, 31] })
+    expect(parsed.version).toBe(4)
+    expect(parsed.reminders[0]?.recurrence).toEqual({ kind: 'monthly', daysOfMonth: [15, 31] })
     expect(parsed.reminders[0]).toMatchObject({
       id: 'rem-nomina',
       name: 'Nómina',
       status: 'notified',
-      notifiedSlot: '2026-11-13T08:00',
-      templateId: 'tpl-nomina'
+      notifiedSlot: '2026-11-13T08:00'
     })
   })
 
-  it('accepts an empty backup and a reminder whose template is absent', () => {
+  it('accepts an empty backup from an earlier version', () => {
     const empty = parseBackup(
       JSON.stringify({
         format: 'duebell-backup',
@@ -75,44 +91,76 @@ describe('backup', () => {
       })
     )
     expect(empty.reminders).toEqual([])
-    expect(empty.templates).toEqual([])
-
-    const value = raw()
-    const reminders = value.reminders as Record<string, unknown>[]
-    reminders[0]!.templateId = 'gone-template'
-    expect(parseBackup(JSON.stringify(value)).reminders[0]?.templateId).toBe('gone-template')
   })
 
   it('accepts a byte-order mark and rejects text that is not a backup', () => {
-    const text = serializeBackup(createBackup([reminder()], [template()], exportedAt))
+    const text = serializeBackup(createBackup([reminder()], exportedAt))
     expect(parseBackup(`\uFEFF${text}`).reminders).toHaveLength(1)
     expect(() => parseBackup('{')).toThrow(new ValidationError('invalid_backup'))
     expect(() => parseBackup('   ')).toThrow(new ValidationError('invalid_backup'))
     expect(() => parseBackup('[]')).toThrow(new ValidationError('invalid_backup'))
   })
 
-  it('reads a version 1 backup and drops the amount', () => {
-    const value = raw()
-    value.version = 1
-    for (const key of ['reminders', 'templates'] as const) {
-      for (const item of value[key] as Record<string, unknown>[]) {
-        item.amountCents = 150000
-        item.currency = 'mxn'
-      }
+  it('reads a version 3 backup, which has no changed days', () => {
+    expect(parseBackup(JSON.stringify(rawVersion3()))).toEqual(parseBackup(JSON.stringify(raw())))
+  })
+
+  it('keeps the changed days of a series and rejects broken ones', () => {
+    const series = { ...reminder(), skippedDates: ['2026-12-31', '2026-12-15'] }
+    const changed: Reminder = {
+      ...reminder('rem-changed'),
+      recurrence: { kind: 'none', date: '2026-12-14' },
+      seriesId: series.id,
+      seriesDate: '2026-12-15'
     }
-    const parsed = parseBackup(JSON.stringify(value))
-    expect(parsed.version).toBe(2)
-    expect(parsed.reminders[0]).not.toHaveProperty('amountCents')
-    expect(parsed.reminders[0]?.name).toBe('Nómina')
-    expect(parsed.templates[0]?.timeLocal).toBe('09:00')
+    const parsed = parseBackup(serializeBackup(createBackup([series, changed], exportedAt)))
+    expect(parsed.reminders[0]?.skippedDates).toEqual(['2026-12-15', '2026-12-31'])
+    expect(parsed.reminders[1]).toMatchObject({ seriesId: series.id, seriesDate: '2026-12-15' })
+    const broken: Partial<Reminder>[] = [
+      { skippedDates: ['2026-02-31'] },
+      { skippedDates: ['2026-12-15', '2026-12-15'] },
+      { seriesId: 'other', seriesDate: null },
+      { seriesId: 'other', seriesDate: '2026-12-15' },
+      { recurrence: { kind: 'none', date: '2026-12-14' }, skippedDates: ['2026-12-15'] }
+    ]
+    for (const fields of broken) {
+      const text = serializeBackup(createBackup([{ ...reminder(), ...fields }], exportedAt))
+      expect(() => parseBackup(text)).toThrow(new ValidationError('invalid_backup'))
+    }
+  })
+
+  it('reads a version 2 backup and drops the templates', () => {
+    const parsed = parseBackup(JSON.stringify(rawVersion2()))
+    expect(parsed).toEqual(parseBackup(JSON.stringify(raw())))
+    expect(parsed).not.toHaveProperty('templates')
+    expect(parsed.reminders[0]).not.toHaveProperty('templateId')
+  })
+
+  it('reads a version 1 backup and drops the amount', () => {
+    const value = rawVersion2()
+    value.version = 1
+    for (const item of value.reminders as Record<string, unknown>[]) {
+      item.amountCents = 150000
+      item.currency = 'mxn'
+    }
+    expect(parseBackup(JSON.stringify(value))).toEqual(parseBackup(JSON.stringify(raw())))
   })
 
   it('rejects a different version, extra fields, duplicate ids, and invalid values', () => {
     expectCode((value) => {
-      value.version = 3
+      value.version = 5
     }, 'unsupported_backup')
     expectCode((value) => {
+      value.version = 3
+    }, 'invalid_backup')
+    expectCode((value) => {
       value.version = 1
+    }, 'invalid_backup')
+    expectCode((value) => {
+      value.version = 2
+    }, 'invalid_backup')
+    expectCode((value) => {
+      value.templates = []
     }, 'invalid_backup')
     expectCode((value) => {
       value.format = 'sqlite'
@@ -152,7 +200,9 @@ describe('backup', () => {
 
   it('checks the file size before the contents are trusted', () => {
     expect(() => assertBackupSize(0)).toThrow(new ValidationError('invalid_backup'))
-    expect(() => assertBackupSize(MAX_BACKUP_BYTES + 1)).toThrow(new ValidationError('invalid_backup_size'))
+    expect(() => assertBackupSize(MAX_BACKUP_BYTES + 1)).toThrow(
+      new ValidationError('invalid_backup_size')
+    )
     expect(() => assertBackupSize(MAX_BACKUP_BYTES)).not.toThrow()
   })
 })

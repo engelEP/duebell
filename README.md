@@ -1,6 +1,6 @@
 # duebell
 
-Desktop reminders for payments and recurring tasks. You add a reminder or start from a template, pick a date and time, and optionally make it repeat. The app keeps its own calendar, stores everything in a local SQLite file, and posts a native operating-system notification when a reminder is due.
+Desktop reminders for payments and recurring tasks. You add a reminder, pick a date and time, and optionally make it repeat. The app keeps its own calendar, stores everything in a local SQLite file, and posts a native operating-system notification when a reminder is due.
 
 There is no account, no email, and no SMS. Closing the window hides duebell in the tray. Quit from the tray menu.
 
@@ -31,7 +31,7 @@ Electron uses the operating system notification API:
 - macOS shows a Notification Center banner. In development the banner is attributed to Electron. A packaged build uses the name duebell. The system may ask for permission the first time.
 - Linux shows a desktop notification. A notification service has to be running (GNOME, KDE, dunst, or similar).
 
-The process has to be alive, either as a window or in the tray. If duebell was quit when a reminder came due, the next launch sends one banner for the latest missed occurrence.
+The process has to be alive, either as a window or in the tray. If duebell was quit when a reminder came due, the next launch sends one banner for it only if the event was earlier that same day. Events from previous days are not announced.
 
 `openAtLogin` is stored in every environment. It is applied with `app.setLoginItemSettings` only in a packaged build. That setting is reliable on Windows and macOS. On Linux it depends on the desktop.
 
@@ -43,13 +43,15 @@ SQLite, via Node's `node:sqlite`, lives in the OS user-data directory for duebel
 - Windows: `%APPDATA%/duebell/duebell.sqlite`
 - Linux: `~/.config/duebell/duebell.sqlite`
 
-The first launch seeds example reminders and matching templates: monthly accounting and tax dates, payroll on the 15th and the 31st, weekly transfers and a bank review, and a paused bimonthly utility bill. The seed is an example, not a cap. New reminders and templates can be added freely.
+The first launch seeds example reminders: monthly accounting and tax dates, payroll on the 15th and the 31st, weekly transfers and a bank review, and a paused bimonthly utility bill. The seed is an example, not a cap. New reminders can be added freely. The examples live in `src/main/seed.ts`, and they come back when the app starts with no reminders.
 
-Applying a template copies its fields into a new reminder. Editing or deleting the template does not change reminders that already exist. On a repeating reminder, marking it done advances the cycle to the next occurrence. A one-off reminder stays done.
+On a repeating reminder, marking it done advances the cycle to the next occurrence. A one-off reminder stays done.
+
+A repeating reminder can be changed for one event or for the whole series. Changing one event takes that day out of the series and creates a one-off in its place, with its own date, time, name, and note. An event can also be skipped. Editing the whole series lists the changed days and can restore each one. Deleting the series deletes them too.
 
 A day can hold several reminders, each with its own time. A configured day of 31 is clamped to the last day of a short month.
 
-Settings can save a JSON backup of reminders and templates. Loading a backup checks the file first, then asks for confirmation and replaces the current data. Reset restores the seed and keeps the login-at-startup setting.
+Settings can save a JSON backup of the reminders. Loading a backup checks the file first, then asks for confirmation and replaces the current data. Backups from earlier versions still load; the templates in old ones are ignored. Reset restores the seed and keeps the login-at-startup setting.
 
 ## Views
 
@@ -65,9 +67,12 @@ pnpm typecheck
 pnpm format
 pnpm build
 pnpm dist
+pnpm dist:win
 ```
 
-`pnpm dist` uses electron-builder. macOS produces `dmg` and `zip`, Windows produces an NSIS installer, and Linux produces an AppImage. Build each installer on that operating system. The product name is `duebell`.
+Git hooks live in `.githooks`, and `pnpm install` turns them on. The pre-commit hook runs `pnpm check` (format, types, and tests). The pre-push hook runs `pnpm format:check`. If either one reports formatting, run `pnpm format`.
+
+`pnpm dist` uses electron-builder. macOS produces `dmg` and `zip`, Windows produces an NSIS installer, and Linux produces an AppImage. Build each installer on that operating system. `pnpm dist:win` runs `scripts/build-windows.sh`, which builds only the portable Windows `.exe` from Linux or WSL. Under WSL it replaces the file on the Windows desktop, and waits up to five minutes if duebell is open from there; anywhere else it stays in `release/`. The product name is `duebell`.
 
 ## Layout
 

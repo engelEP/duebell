@@ -31,9 +31,13 @@ export async function saveBackup(database: AppDatabase): Promise<BackupSaveResul
     defaultPath: path.join(app.getPath('documents'), suggested),
     buttonLabel: copy.backup.saveButton,
     filters: [{ name: copy.backup.filter, extensions: ['json'] }],
-    properties: ['createDirectory', 'showOverwriteConfirmation'] as ('createDirectory' | 'showOverwriteConfirmation')[]
+    properties: ['createDirectory', 'showOverwriteConfirmation'] as (
+      'createDirectory' | 'showOverwriteConfirmation'
+    )[]
   }
-  const result = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options)
+  const result = parent
+    ? await dialog.showSaveDialog(parent, options)
+    : await dialog.showSaveDialog(options)
   if (result.canceled || !result.filePath) return { status: 'cancelled' }
 
   const contents = serializeBackup(database.exportSnapshot())
@@ -51,7 +55,9 @@ export async function prepareRestore(): Promise<BackupPreview> {
     filters: [{ name: copy.backup.filter, extensions: ['json'] }],
     properties: ['openFile'] as 'openFile'[]
   }
-  const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+  const result = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options)
   const filePath = result.filePaths[0]
   if (result.canceled || !filePath) return { status: 'cancelled' }
 
@@ -60,7 +66,6 @@ export async function prepareRestore(): Promise<BackupPreview> {
   return {
     status: 'ready',
     reminderCount: document.reminders.length,
-    templateCount: document.templates.length,
     exportedAt: document.exportedAt
   }
 }
@@ -94,7 +99,10 @@ async function readBackup(filePath: string): Promise<BackupDocument> {
 }
 
 async function writeText(filePath: string, contents: string): Promise<void> {
-  const temporary = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${randomUUID()}.tmp`)
+  const temporary = path.join(
+    path.dirname(filePath),
+    `.${path.basename(filePath)}.${randomUUID()}.tmp`
+  )
   try {
     await writeFile(temporary, contents, { encoding: 'utf8', flag: 'wx' })
     await moveIntoPlace(temporary, filePath)

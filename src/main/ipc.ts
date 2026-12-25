@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { channels } from '../shared/channels'
 import { errorCodes, ValidationError } from '../shared/errors'
-import { parseId, parseReminderDraft, parseReminderPageQuery, parseTemplateDraft, parseTemplatePageQuery } from '../shared/validate'
+import { parseDate, parseId, parseReminderDraft, parseReminderPageQuery } from '../shared/validate'
 import { applyRestore, cancelRestore, prepareRestore, saveBackup } from './data-files'
 import type { AppDatabase } from './db'
 
@@ -50,26 +50,20 @@ export function registerIpc(
     return updated
   })
 
-  handle(channels.templatesList, () => db.listTemplates())
-  handle(channels.templatesPage, (input) => db.pageTemplates(parseTemplatePageQuery(input).page))
-  handle(channels.templatesCreate, (input) => {
-    const created = db.createTemplate(parseTemplateDraft(input))
+  handle(channels.remindersEditOccurrence, (id, date, input) => {
+    const created = db.editOccurrence(parseId(id), parseDate(date), parseReminderDraft(input))
     emitChanged()
     return created
   })
-  handle(channels.templatesUpdate, (id, input) => {
-    const updated = db.updateTemplate(parseId(id), parseTemplateDraft(input))
+  handle(channels.remindersSkipOccurrence, (id, date) => {
+    const series = db.skipOccurrence(parseId(id), parseDate(date))
     emitChanged()
-    return updated
+    return series
   })
-  handle(channels.templatesDelete, (id) => {
-    db.deleteTemplate(parseId(id))
+  handle(channels.remindersRestoreOccurrence, (id, date) => {
+    const series = db.restoreOccurrence(parseId(id), parseDate(date))
     emitChanged()
-  })
-  handle(channels.templatesApply, (id) => {
-    const created = db.applyTemplate(parseId(id))
-    emitChanged()
-    return created
+    return series
   })
 
   handle(channels.settingsGet, () => db.getSettings())

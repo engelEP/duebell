@@ -11,9 +11,14 @@ import { duebell, errorText } from '@/lib/duebell'
 type Pending =
   | { type: 'backup' }
   | { type: 'reset' }
-  | { type: 'restore'; reminderCount: number; templateCount: number; exportedAt: string }
+  | { type: 'restore'; reminderCount: number; exportedAt: string }
 
-function confirmDetails(pending: Pending): { title: string; body: string; confirmLabel: string; destructive: boolean } {
+function confirmDetails(pending: Pending): {
+  title: string
+  body: string
+  confirmLabel: string
+  destructive: boolean
+} {
   switch (pending.type) {
     case 'backup':
       return {
@@ -32,11 +37,7 @@ function confirmDetails(pending: Pending): { title: string; body: string; confir
     case 'restore':
       return {
         title: copy.confirm.restoreTitle,
-        body: copy.confirm.restoreBody(
-          pending.reminderCount,
-          pending.templateCount,
-          formatStamp(pending.exportedAt)
-        ),
+        body: copy.confirm.restoreBody(pending.reminderCount, formatStamp(pending.exportedAt)),
         confirmLabel: copy.confirm.restore,
         destructive: true
       }
@@ -70,7 +71,9 @@ export function SettingsView({
   useEffect(() => {
     return () => {
       if (confirmed.current) return
-      void duebell().settings.cancelRestore().catch(() => undefined)
+      void duebell()
+        .settings.cancelRestore()
+        .catch(() => undefined)
     }
   }, [])
 
@@ -97,7 +100,6 @@ export function SettingsView({
       setPending({
         type: 'restore',
         reminderCount: result.reminderCount,
-        templateCount: result.templateCount,
         exportedAt: result.exportedAt
       })
     })
@@ -136,7 +138,7 @@ export function SettingsView({
     void run(async () => {
       const result = await duebell().settings.applyRestore()
       onError(null)
-      toast.success(copy.settings.restored(result.reminderCount, result.templateCount))
+      toast.success(copy.settings.restored(result.reminderCount))
     })
   }
 
@@ -195,7 +197,11 @@ export function SettingsView({
             : (details?.body ?? '')
         }
         confirmLabel={
-          nextValue !== null ? (enabling ? copy.confirm.loginOn : copy.confirm.loginOff) : (details?.confirmLabel ?? '')
+          nextValue !== null
+            ? enabling
+              ? copy.confirm.loginOn
+              : copy.confirm.loginOff
+            : (details?.confirmLabel ?? '')
         }
         destructive={nextValue !== null ? false : (details?.destructive ?? false)}
         onOpenChange={(open) => {
@@ -203,7 +209,10 @@ export function SettingsView({
           const shouldCancel = pending?.type === 'restore' && !confirmed.current
           setPending(null)
           setNextValue(null)
-          if (shouldCancel) void duebell().settings.cancelRestore().catch(() => undefined)
+          if (shouldCancel)
+            void duebell()
+              .settings.cancelRestore()
+              .catch(() => undefined)
         }}
         onConfirm={confirmPending}
       />

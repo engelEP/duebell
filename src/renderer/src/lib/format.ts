@@ -16,10 +16,8 @@ export function formatRepeat(minutes: number): string {
 
 export function formatRecurrence(recurrence: Recurrence): string {
   switch (recurrence.kind) {
-    case 'none': {
-      const [year, month, day] = recurrence.date.split('-').map(Number)
-      return copy.recurrence.none(`${day} de ${copy.months[month - 1]} de ${year}`)
-    }
+    case 'none':
+      return copy.recurrence.none(formatDay(recurrence.date))
     case 'monthly':
       return copy.recurrence.monthly(recurrence.daysOfMonth.join(', '))
     case 'everyNMonths':
@@ -36,6 +34,16 @@ export function formatRecurrence(recurrence: Recurrence): string {
       return copy.recurrence.weekly(names.join(', '))
     }
   }
+}
+
+export function formatDay(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return `${day} de ${copy.months[month - 1]} de ${year}`
+}
+
+export function formatStampOfEvent(reminder: Reminder): string {
+  const { recurrence, timeLocal } = reminder
+  return recurrence.kind === 'none' ? `${formatDay(recurrence.date)} · ${timeLocal}` : timeLocal
 }
 
 export function formatStamp(iso: string): string {

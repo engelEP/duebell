@@ -1,13 +1,13 @@
 import { buildMonthEntries } from '@shared/calendar'
-import { todayISO } from '@shared/dates'
 import type { Reminder } from '@shared/types'
 import { useMemo, useState, type ReactElement } from 'react'
 import { MonthCalendar } from '@/components/MonthCalendar'
 import { toast } from '@/components/toast'
 import { copy } from '@/copy'
 import { duebell } from '@/lib/duebell'
-import { blankForm, formFromReminder, reminderDraftFromForm, type FormState } from '@/lib/form-state'
+import { blankForm, reminderDraftFromForm, type FormState } from '@/lib/form-state'
 import { EntityDialog } from '@/features/form/EntityDialog'
+import { ReminderEditor, type EditTarget } from '@/features/form/ReminderEditor'
 
 export function CalendarView({
   reminders,
@@ -16,12 +16,12 @@ export function CalendarView({
   reminders: Reminder[]
   onError: (message: string | null) => void
 }): ReactElement {
-  const today = todayISO()
   const [cursor, setCursor] = useState(() => {
     const now = new Date()
     return { year: now.getFullYear(), month: now.getMonth() + 1 }
   })
-  const [session, setSession] = useState<{ key: string; title: string; initial: FormState; id?: string } | null>(null)
+  const [newDay, setNewDay] = useState<string | null>(null)
+  const [target, setTarget] = useState<EditTarget | null>(null)
   const entries = useMemo(
     () => buildMonthEntries(reminders, cursor.year, cursor.month, new Date()),
     [reminders, cursor.year, cursor.month]
@@ -35,12 +35,9 @@ export function CalendarView({
   }
 
   async function save(form: FormState): Promise<void> {
-    const draft = reminderDraftFromForm(form)
-    const editing = session?.id
-    if (editing) await duebell().reminders.update(editing, draft)
-    else await duebell().reminders.create(draft)
+    await duebell().reminders.create(reminderDraftFromForm(form))
     onError(null)
-    toast.success(editing ? copy.toasts.reminderUpdated : copy.toasts.reminderCreated)
+    toast.success(copy.toasts.reminderCreated)
   }
 
   return (
@@ -55,37 +52,26 @@ export function CalendarView({
           const now = new Date()
           setCursor({ year: now.getFullYear(), month: now.getMonth() + 1 })
         }}
-        onDayClick={(iso) =>
-          setSession({
-            key: `day-${iso}-${Date.now()}`,
-            title: copy.form.reminderCreate,
-            initial: blankForm(iso)
-          })
-        }
-        onEntryClick={(id) => {
+        onDayClick={setNewDay}
+        onEntryClick={(id, date) => {
           const reminder = reminders.find((item) => item.id === id)
-          if (!reminder) return
-          setSession({
-            key: `edit-${id}-${Date.now()}`,
-            title: copy.form.reminderEdit,
-            initial: formFromReminder(reminder, today),
-            id
-          })
+          if (reminder) setTarget({ reminder, date })
         }}
       />
-      {session ? (
+      {newDay ? (
         <EntityDialog
-          key={session.key}
           open
-          mode="reminder"
-          intent={session.id ? 'edit' : 'create'}
-          title={session.title}
-          initial={session.initial}
+          intent="create"
+          title={copy.form.reminderCreate}
+          initial={blankForm(newDay)}
           onOpenChange={(open) => {
-            if (!open) setSession(null)
+            if (!open) setNewDay(null)
           }}
           onSubmit={save}
         />
+      ) : null}
+      {target ? (
+        <ReminderEditor target={target} onClose={() => setTarget(null)} onError={onError} />
       ) : null}
     </>
   )

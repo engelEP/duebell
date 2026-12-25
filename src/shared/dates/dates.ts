@@ -30,6 +30,14 @@ export function todayISO(now = new Date()): string {
   return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
 }
 
+export function sameCalendarDay(left: Date, right: Date): boolean {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  )
+}
+
 export function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate()
 }
@@ -67,7 +75,12 @@ export function occurrenceKey(date: Date): string {
 export function parseOccurrenceKey(key: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(key)
   if (!match) throw new ValidationError(errorCodes.invalid_date)
-  return atLocalTime(Number(match[1]), Number(match[2]), Number(match[3]), `${match[4]}:${match[5]}`)
+  return atLocalTime(
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+    `${match[4]}:${match[5]}`
+  )
 }
 
 export function remindAt(occurrence: Date, leadHours: number): Date {
@@ -96,7 +109,12 @@ export function dueReminderSlot(
   return new Date(due)
 }
 
-function legacyMonthInPhase(year: number, month: number, anchorMonth: number, intervalMonths: number): boolean {
+function legacyMonthInPhase(
+  year: number,
+  month: number,
+  anchorMonth: number,
+  intervalMonths: number
+): boolean {
   const diff = year * 12 + (month - 1) - (anchorMonth - 1)
   return diff % intervalMonths === 0
 }
@@ -139,12 +157,20 @@ export function occurrenceOnDay(
     const inPhase =
       recurrence.anchorYear == null
         ? legacyMonthInPhase(year, month, recurrence.anchorMonth, recurrence.intervalMonths)
-        : monthInPhase(year, month, recurrence.anchorYear, recurrence.anchorMonth, recurrence.intervalMonths)
+        : monthInPhase(
+            year,
+            month,
+            recurrence.anchorYear,
+            recurrence.anchorMonth,
+            recurrence.intervalMonths
+          )
     if (!inPhase) return null
     if (clampDay(year, month, recurrence.dayOfMonth) !== day) return null
     return atLocalTime(year, month, day, timeLocal)
   }
-  const actualDays = new Set(recurrence.daysOfMonth.map((configured) => clampDay(year, month, configured)))
+  const actualDays = new Set(
+    recurrence.daysOfMonth.map((configured) => clampDay(year, month, configured))
+  )
   if (!actualDays.has(day)) return null
   return atLocalTime(year, month, day, timeLocal)
 }
@@ -164,11 +190,21 @@ export function occurrencesInMonth(
   return found
 }
 
-export function nextOccurrence(recurrence: Recurrence, timeLocal: string, after: Date): Date | null {
+export function nextOccurrence(
+  recurrence: Recurrence,
+  timeLocal: string,
+  after: Date
+): Date | null {
   const start = new Date(after.getFullYear(), after.getMonth(), after.getDate())
   for (let index = 0; index < SEARCH_DAYS; index += 1) {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)
-    const hit = occurrenceOnDay(recurrence, timeLocal, day.getFullYear(), day.getMonth() + 1, day.getDate())
+    const hit = occurrenceOnDay(
+      recurrence,
+      timeLocal,
+      day.getFullYear(),
+      day.getMonth() + 1,
+      day.getDate()
+    )
     if (hit && hit.getTime() > after.getTime()) return hit
   }
   return null
@@ -180,6 +216,7 @@ export interface Schedule {
   leadHours: number
   createdAt: Date
   completedThrough: string | null
+  skippedDates?: readonly string[]
 }
 
 export function scheduleOf(reminder: {
@@ -188,21 +225,25 @@ export function scheduleOf(reminder: {
   leadHours: number
   createdAt: string
   completedThrough: string | null
+  skippedDates: readonly string[]
 }): Schedule {
   return {
     recurrence: seriesRecurrence(reminder.recurrence, new Date(reminder.createdAt)),
     timeLocal: reminder.timeLocal,
     leadHours: reminder.leadHours,
     createdAt: new Date(reminder.createdAt),
-    completedThrough: reminder.completedThrough
+    completedThrough: reminder.completedThrough,
+    skippedDates: reminder.skippedDates
   }
 }
 
 // Recurring dates on earlier calendar days are not part of the schedule.
 // The creation day counts even when the event hour has already passed.
+// Neither are the days that were changed or skipped on their own.
 // A one-shot still counts, including when its date is already in the past.
 export function occurrenceCounts(schedule: Schedule, occurrence: Date): boolean {
   if (schedule.recurrence.kind === 'none') return true
+  if (schedule.skippedDates?.includes(todayISO(occurrence))) return false
   const created = schedule.createdAt
   const startOfCreationDay = new Date(created.getFullYear(), created.getMonth(), created.getDate())
   return occurrence.getTime() >= startOfCreationDay.getTime()
@@ -223,7 +264,9 @@ function searchStart(schedule: Schedule): Date {
     const [year, month, day] = schedule.recurrence.date.split('-').map(Number)
     return new Date(year, month - 1, day)
   }
-  const bound = schedule.completedThrough ? parseOccurrenceKey(schedule.completedThrough) : schedule.createdAt
+  const bound = schedule.completedThrough
+    ? parseOccurrenceKey(schedule.completedThrough)
+    : schedule.createdAt
   return new Date(bound.getFullYear(), bound.getMonth(), bound.getDate())
 }
 
@@ -249,6 +292,14 @@ export function cycleOccurrence(schedule: Schedule, now: Date): Date | null {
   return latestDue
 }
 
+// The occurrence a series has on a local day, or null when that day is not part of it.
+export function seriesOccurrence(schedule: Schedule, date: string): Date | null {
+  if (schedule.recurrence.kind === 'none' || !isRealDate(date)) return null
+  const [year, month, day] = date.split('-').map(Number)
+  const occurrence = occurrenceOnDay(schedule.recurrence, schedule.timeLocal, year, month, day)
+  return occurrence && occurrenceCounts(schedule, occurrence) ? occurrence : null
+}
+
 export interface TrackedSchedule extends Schedule {
   paused: boolean
   status: ReminderStatus
@@ -257,23 +308,54 @@ export interface TrackedSchedule extends Schedule {
   repeatMinutes?: number
 }
 
+// With a long lead, the reminder window of the next event can open before today's event was announced.
+function missedToday(reminder: TrackedSchedule, cycle: Date, now: Date): Date | null {
+  const today = occurrenceOnDay(
+    reminder.recurrence,
+    reminder.timeLocal,
+    now.getFullYear(),
+    now.getMonth() + 1,
+    now.getDate()
+  )
+  if (!today || today.getTime() > now.getTime() || today.getTime() >= cycle.getTime()) return null
+  if (!isOpen(today, reminder)) return null
+  if (reminder.notifiedOccurrence && reminder.notifiedOccurrence >= occurrenceKey(today))
+    return null
+  return today
+}
+
+// An event that already passed is only announced on its own day. Older ones are skipped.
 export function notificationTarget(reminder: TrackedSchedule, now: Date): Date | null {
   if (reminder.paused || reminder.status === 'done') return null
   const cycle = cycleOccurrence(reminder, now)
   if (!cycle) return null
+  if (cycle.getTime() < now.getTime() && !sameCalendarDay(cycle, now)) return null
+  const missed = missedToday(reminder, cycle, now)
+  if (missed) return missed
   const key = occurrenceKey(cycle)
+  // Skipping an announced day brings back the event before it, which was announced already.
+  if (reminder.notifiedOccurrence && reminder.notifiedOccurrence > key) return null
   if (reminder.notifiedOccurrence === key && !reminder.notifiedSlot) return null
   const lastNotifiedAt =
-    reminder.notifiedOccurrence === key && reminder.notifiedSlot ? parseOccurrenceKey(reminder.notifiedSlot) : null
-  const slot = dueReminderSlot(cycle, reminder.leadHours, reminder.repeatMinutes ?? 0, lastNotifiedAt, now)
+    reminder.notifiedOccurrence === key && reminder.notifiedSlot
+      ? parseOccurrenceKey(reminder.notifiedSlot)
+      : null
+  const slot = dueReminderSlot(
+    cycle,
+    reminder.leadHours,
+    reminder.repeatMinutes ?? 0,
+    lastNotifiedAt,
+    now
+  )
   return slot ? cycle : null
 }
 
 export function deriveStatus(reminder: TrackedSchedule, now: Date): DerivedStatus {
   if (reminder.status === 'done') return 'done'
   const cycle = cycleOccurrence(reminder, now)
-  if (reminder.recurrence.kind === 'none' && cycle && now.getTime() >= cycle.getTime()) return 'done'
-  if (cycle && reminder.notifiedOccurrence === occurrenceKey(cycle)) {
+  if (reminder.recurrence.kind === 'none' && cycle && now.getTime() >= cycle.getTime())
+    return 'done'
+  if (cycle && reminder.notifiedOccurrence && reminder.notifiedOccurrence >= occurrenceKey(cycle)) {
     return now.getTime() >= cycle.getTime() ? 'passed' : 'notified'
   }
   return 'pending'

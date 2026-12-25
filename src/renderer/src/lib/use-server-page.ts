@@ -18,7 +18,8 @@ export function useServerPage<T>(
     let active = true
     const pull = (generation: number, clear: boolean): void => {
       if (clear) setResult(null)
-      void loadRef.current(page)
+      void loadRef
+        .current(page)
         .then((next) => {
           if (!active || generation !== request.current) return
           setPage(next.page)

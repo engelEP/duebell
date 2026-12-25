@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ValidationError } from '../errors'
-import { parsePage, parseReminderDraft, parseReminderPageQuery, parseTemplatePageQuery } from './validate'
+import { parsePage, parseReminderDraft, parseReminderPageQuery } from './validate'
 
 const base = {
   name: 'Nómina',
@@ -39,14 +39,13 @@ describe('parseReminderDraft', () => {
     expect(() => parseReminderPageQuery({ page: 1, filter: 'all', query: 4 })).toThrow(
       new ValidationError('invalid_query')
     )
-    expect(() => parseReminderPageQuery({ page: 1, filter: 'all', query: 'a'.repeat(121) })).toThrow(
-      new ValidationError('invalid_query')
-    )
+    expect(() =>
+      parseReminderPageQuery({ page: 1, filter: 'all', query: 'a'.repeat(121) })
+    ).toThrow(new ValidationError('invalid_query'))
   })
 
   it('rejects a page query that is not an object', () => {
     expect(() => parseReminderPageQuery(null)).toThrow(new ValidationError('invalid_body'))
-    expect(() => parseTemplatePageQuery(null)).toThrow(new ValidationError('invalid_body'))
   })
 
   it('rejects an empty name and a missing weekday', () => {
@@ -68,9 +67,17 @@ describe('parseReminderDraft', () => {
   })
 
   it('rejects a lead past 24 hours and a repeat that is not minutes or whole hours', () => {
-    expect(() => parseReminderDraft({ ...base, leadHours: 25 })).toThrow(new ValidationError('invalid_lead'))
-    expect(() => parseReminderDraft({ ...base, repeatMinutes: 61 })).toThrow(new ValidationError('invalid_repeat'))
-    expect(() => parseReminderDraft({ ...base, repeatMinutes: 90 })).toThrow(new ValidationError('invalid_repeat'))
-    expect(() => parseReminderDraft({ ...base, repeatMinutes: 1500 })).toThrow(new ValidationError('invalid_repeat'))
+    expect(() => parseReminderDraft({ ...base, leadHours: 25 })).toThrow(
+      new ValidationError('invalid_lead')
+    )
+    expect(() => parseReminderDraft({ ...base, repeatMinutes: 61 })).toThrow(
+      new ValidationError('invalid_repeat')
+    )
+    expect(() => parseReminderDraft({ ...base, repeatMinutes: 90 })).toThrow(
+      new ValidationError('invalid_repeat')
+    )
+    expect(() => parseReminderDraft({ ...base, repeatMinutes: 1500 })).toThrow(
+      new ValidationError('invalid_repeat')
+    )
   })
 })

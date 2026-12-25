@@ -45,9 +45,9 @@ describe('dueReminderSlot', () => {
 
   it('starts one hour before and steps every 15 minutes until the event', () => {
     expect(dueReminderSlot(occurrence, 1, 15, null, new Date(2026, 10, 17, 7, 59, 0, 0))).toBeNull()
-    expect(occurrenceKey(dueReminderSlot(occurrence, 1, 15, null, new Date(2026, 10, 17, 8, 10, 0, 0))!)).toBe(
-      '2026-11-17T08:00'
-    )
+    expect(
+      occurrenceKey(dueReminderSlot(occurrence, 1, 15, null, new Date(2026, 10, 17, 8, 10, 0, 0))!)
+    ).toBe('2026-11-17T08:00')
     expect(
       dueReminderSlot(
         occurrence,
@@ -83,9 +83,9 @@ describe('dueReminderSlot', () => {
   })
 
   it('uses an hourly step when the interval is one hour', () => {
-    expect(occurrenceKey(dueReminderSlot(occurrence, 2, 60, null, new Date(2026, 10, 17, 8, 30, 0, 0))!)).toBe(
-      '2026-11-17T08:00'
-    )
+    expect(
+      occurrenceKey(dueReminderSlot(occurrence, 2, 60, null, new Date(2026, 10, 17, 8, 30, 0, 0))!)
+    ).toBe('2026-11-17T08:00')
     expect(
       dueReminderSlot(
         occurrence,
@@ -126,7 +126,9 @@ describe('monthly occurrences', () => {
 
   it('collapses two configured days that clamp onto the same date', () => {
     expect(
-      occurrencesInMonth({ kind: 'monthly', daysOfMonth: [30, 31] }, '09:00', 2026, 2).map(occurrenceKey)
+      occurrencesInMonth({ kind: 'monthly', daysOfMonth: [30, 31] }, '09:00', 2026, 2).map(
+        occurrenceKey
+      )
     ).toEqual(['2026-02-28T09:00'])
   })
 })
@@ -134,17 +136,30 @@ describe('monthly occurrences', () => {
 describe('weekly and every-n-months', () => {
   it('finds the next Friday after a Thursday', () => {
     const after = new Date(2026, 10, 12, 9, 0, 0, 0)
-    expect(occurrenceKey(occurrenceOnDay({ kind: 'weekly', weekdays: [5] }, '09:00', 2026, 11, 13)!)).toBe(
+    expect(
+      occurrenceKey(occurrenceOnDay({ kind: 'weekly', weekdays: [5] }, '09:00', 2026, 11, 13)!)
+    ).toBe('2026-11-13T09:00')
+    expect(occurrenceKey(nextOccurrence({ kind: 'weekly', weekdays: [5] }, '09:00', after)!)).toBe(
       '2026-11-13T09:00'
     )
-    expect(occurrenceKey(nextOccurrence({ kind: 'weekly', weekdays: [5] }, '09:00', after)!)).toBe('2026-11-13T09:00')
     expect(
-      occurrenceKey(nextOccurrence({ kind: 'weekly', weekdays: [5] }, '09:00', new Date(2026, 10, 13, 9, 0, 0, 0))!)
+      occurrenceKey(
+        nextOccurrence(
+          { kind: 'weekly', weekdays: [5] },
+          '09:00',
+          new Date(2026, 10, 13, 9, 0, 0, 0)
+        )!
+      )
     ).toBe('2026-11-20T09:00')
   })
 
   it('lands on the anchor month and every second month after it', () => {
-    const recurrence: Recurrence = { kind: 'everyNMonths', intervalMonths: 2, anchorMonth: 1, dayOfMonth: 1 }
+    const recurrence: Recurrence = {
+      kind: 'everyNMonths',
+      intervalMonths: 2,
+      anchorMonth: 1,
+      dayOfMonth: 1
+    }
     expect(occurrencesInMonth(recurrence, '09:00', 2026, 1)).toHaveLength(1)
     expect(occurrencesInMonth(recurrence, '09:00', 2026, 2)).toHaveLength(0)
     expect(occurrencesInMonth(recurrence, '09:00', 2026, 3)).toHaveLength(1)
@@ -154,17 +169,31 @@ describe('weekly and every-n-months', () => {
 })
 
 describe('notification cycle', () => {
-  it('notifies only the latest missed occurrence', () => {
-    const base = schedule({
-      recurrence: { kind: 'monthly', daysOfMonth: [17] },
-      createdAt: new Date(2026, 0, 1, 0, 0, 0, 0)
-    })
-    const now = new Date(2026, 3, 20, 12, 0, 0, 0)
-    expect(
-      occurrenceKey(
-        notificationTarget({ ...base, paused: false, status: 'pending', notifiedOccurrence: null }, now)!
-      )
-    ).toBe('2026-04-17T09:00')
+  it('announces a missed event only on its own day', () => {
+    const tracked = {
+      ...schedule({ recurrence: { kind: 'monthly', daysOfMonth: [17] } }),
+      paused: false,
+      status: 'pending' as const,
+      notifiedOccurrence: null
+    }
+    const target = (now: Date): string | null => {
+      const found = notificationTarget(tracked, now)
+      return found && occurrenceKey(found)
+    }
+    expect(target(new Date(2026, 3, 17, 12, 0, 0, 0))).toBe('2026-04-17T09:00')
+    expect(target(new Date(2026, 3, 17, 23, 59, 0, 0))).toBe('2026-04-17T09:00')
+    expect(target(new Date(2026, 3, 18, 0, 0, 0, 0))).toBeNull()
+    expect(target(new Date(2026, 3, 20, 12, 0, 0, 0))).toBeNull()
+    expect(target(new Date(2026, 4, 17, 8, 0, 0, 0))).toBe('2026-05-17T09:00')
+  })
+
+  it('announces an event of the next day inside its lead time', () => {
+    const base = schedule({ recurrence: { kind: 'monthly', daysOfMonth: [17] }, leadHours: 12 })
+    const target = notificationTarget(
+      { ...base, paused: false, status: 'pending', notifiedOccurrence: null },
+      new Date(2026, 3, 16, 22, 0, 0, 0)
+    )
+    expect(occurrenceKey(target!)).toBe('2026-04-17T09:00')
   })
 
   it('does not notify an occurrence that was already sent', () => {
@@ -175,7 +204,7 @@ describe('notification cycle', () => {
     expect(
       notificationTarget(
         { ...base, paused: false, status: 'notified', notifiedOccurrence: '2026-04-17T09:00' },
-        new Date(2026, 3, 20, 12, 0, 0, 0)
+        new Date(2026, 3, 17, 12, 0, 0, 0)
       )
     ).toBeNull()
   })
@@ -189,7 +218,10 @@ describe('notification cycle', () => {
     const later = new Date(2026, 10, 20, 12, 0, 0, 0)
     expect(occurrenceKey(cycleOccurrence(base, later)!)).toBe('2026-11-30T09:00')
     expect(
-      notificationTarget({ ...base, paused: false, status: 'pending', notifiedOccurrence: null }, later)
+      notificationTarget(
+        { ...base, paused: false, status: 'pending', notifiedOccurrence: null },
+        later
+      )
     ).toBeNull()
   })
 
@@ -199,7 +231,12 @@ describe('notification cycle', () => {
       leadHours: 1,
       createdAt: new Date(2026, 10, 1, 0, 0, 0, 0)
     })
-    const tracked = { ...base, paused: false, status: 'notified' as const, notifiedOccurrence: '2026-11-13T09:00' }
+    const tracked = {
+      ...base,
+      paused: false,
+      status: 'notified' as const,
+      notifiedOccurrence: '2026-11-13T09:00'
+    }
     expect(deriveStatus(tracked, new Date(2026, 10, 13, 8, 10, 0, 0))).toBe('notified')
     expect(deriveStatus(tracked, new Date(2026, 10, 13, 9, 0, 0, 0))).toBe('passed')
     expect(deriveStatus(tracked, new Date(2026, 10, 14, 12, 0, 0, 0))).toBe('passed')
@@ -212,7 +249,12 @@ describe('notification cycle', () => {
       leadHours: 1,
       createdAt: new Date(2026, 10, 1, 0, 0, 0, 0)
     })
-    const tracked = { ...base, paused: false, status: 'notified' as const, notifiedOccurrence: '2026-11-13T09:00' }
+    const tracked = {
+      ...base,
+      paused: false,
+      status: 'notified' as const,
+      notifiedOccurrence: '2026-11-13T09:00'
+    }
     expect(deriveStatus(tracked, new Date(2026, 10, 13, 8, 30, 0, 0))).toBe('notified')
     expect(deriveStatus(tracked, new Date(2026, 10, 13, 9, 0, 0, 0))).toBe('done')
     expect(deriveStatus(tracked, new Date(2026, 10, 14, 9, 0, 0, 0))).toBe('done')
@@ -223,7 +265,9 @@ describe('notification cycle', () => {
       recurrence: { kind: 'monthly', daysOfMonth: [10] },
       createdAt: new Date(2026, 10, 12, 12, 30, 0, 0)
     })
-    expect(occurrenceKey(cycleOccurrence(base, new Date(2026, 10, 12, 12, 30, 0, 0))!)).toBe('2026-12-10T09:00')
+    expect(occurrenceKey(cycleOccurrence(base, new Date(2026, 10, 12, 12, 30, 0, 0))!)).toBe(
+      '2026-12-10T09:00'
+    )
   })
 
   it('keeps the starting day when the reminder is created after that hour', () => {
@@ -238,11 +282,11 @@ describe('notification cycle', () => {
 
 describe('same calendar day, different times', () => {
   it('keeps both clock times', () => {
-    expect(occurrenceKey(occurrenceOnDay({ kind: 'monthly', daysOfMonth: [10] }, '09:00', 2026, 11, 10)!)).toBe(
-      '2026-11-10T09:00'
-    )
-    expect(occurrenceKey(occurrenceOnDay({ kind: 'monthly', daysOfMonth: [10] }, '16:00', 2026, 11, 10)!)).toBe(
-      '2026-11-10T16:00'
-    )
+    expect(
+      occurrenceKey(occurrenceOnDay({ kind: 'monthly', daysOfMonth: [10] }, '09:00', 2026, 11, 10)!)
+    ).toBe('2026-11-10T09:00')
+    expect(
+      occurrenceKey(occurrenceOnDay({ kind: 'monthly', daysOfMonth: [10] }, '16:00', 2026, 11, 10)!)
+    ).toBe('2026-11-10T16:00')
   })
 })

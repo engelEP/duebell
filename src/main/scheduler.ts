@@ -1,4 +1,10 @@
-import { dueReminderSlot, notificationTarget, occurrenceKey, parseOccurrenceKey, scheduleOf } from '../shared/dates'
+import {
+  dueReminderSlot,
+  notificationTarget,
+  occurrenceKey,
+  parseOccurrenceKey,
+  scheduleOf
+} from '../shared/dates'
 import type { Reminder } from '../shared/types'
 import type { AppDatabase } from './db'
 
@@ -20,8 +26,15 @@ export function runScheduler(
     const target = notificationTarget(tracked, now)
     if (!target) continue
     const sameCycle = reminder.notifiedOccurrence === occurrenceKey(target)
-    const lastNotifiedAt = sameCycle && reminder.notifiedSlot ? parseOccurrenceKey(reminder.notifiedSlot) : null
-    const slot = dueReminderSlot(target, reminder.leadHours, reminder.repeatMinutes, lastNotifiedAt, now)
+    const lastNotifiedAt =
+      sameCycle && reminder.notifiedSlot ? parseOccurrenceKey(reminder.notifiedSlot) : null
+    const slot = dueReminderSlot(
+      target,
+      reminder.leadHours,
+      reminder.repeatMinutes,
+      lastNotifiedAt,
+      now
+    )
     if (!slot) continue
     try {
       deliver(reminder, target, () => {

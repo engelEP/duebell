@@ -1,6 +1,6 @@
 import { todayISO } from '@shared/dates'
-import type { Recurrence, Reminder, ReminderContent, ReminderDraft, Template, TemplateDraft } from '@shared/types'
-import { parseReminderDraft, parseTemplateDraft } from '@shared/validate'
+import type { Recurrence, Reminder, ReminderDraft } from '@shared/types'
+import { parseReminderDraft } from '@shared/validate'
 
 export interface FormState {
   name: string
@@ -42,44 +42,38 @@ export function blankForm(date: string): FormState {
   }
 }
 
-function formFromContent(content: ReminderContent, fallbackDate: string, paused: boolean): FormState {
-  const base = blankForm(content.recurrence.kind === 'none' ? content.recurrence.date : fallbackDate)
+export function formFromReminder(reminder: Reminder, fallbackDate = todayISO()): FormState {
+  const base = blankForm(
+    reminder.recurrence.kind === 'none' ? reminder.recurrence.date : fallbackDate
+  )
   const next: FormState = {
     ...base,
-    name: content.name,
-    note: content.note ?? '',
-    timeLocal: content.timeLocal,
-    leadHours: String(content.leadHours),
-    ...repeatFields(content.repeatMinutes),
-    kind: content.recurrence.kind,
-    paused
+    name: reminder.name,
+    note: reminder.note ?? '',
+    timeLocal: reminder.timeLocal,
+    leadHours: String(reminder.leadHours),
+    ...repeatFields(reminder.repeatMinutes),
+    kind: reminder.recurrence.kind,
+    paused: reminder.paused
   }
-  if (content.recurrence.kind === 'none') next.date = content.recurrence.date
-  if (content.recurrence.kind === 'monthly') next.daysOfMonth = [...content.recurrence.daysOfMonth]
-  if (content.recurrence.kind === 'weekly') next.weekdays = [...content.recurrence.weekdays]
-  if (content.recurrence.kind === 'everyNMonths') {
-    next.intervalMonths = String(content.recurrence.intervalMonths)
-    next.anchorMonth = String(content.recurrence.anchorMonth)
-    next.anchorYear = String(content.recurrence.anchorYear ?? next.anchorYear)
-    next.dayOfMonth = String(content.recurrence.dayOfMonth)
+  if (reminder.recurrence.kind === 'none') next.date = reminder.recurrence.date
+  if (reminder.recurrence.kind === 'monthly')
+    next.daysOfMonth = [...reminder.recurrence.daysOfMonth]
+  if (reminder.recurrence.kind === 'weekly') next.weekdays = [...reminder.recurrence.weekdays]
+  if (reminder.recurrence.kind === 'everyNMonths') {
+    next.intervalMonths = String(reminder.recurrence.intervalMonths)
+    next.anchorMonth = String(reminder.recurrence.anchorMonth)
+    next.anchorYear = String(
+      reminder.recurrence.anchorYear ?? new Date(reminder.createdAt).getFullYear()
+    )
+    next.dayOfMonth = String(reminder.recurrence.dayOfMonth)
   }
   return next
 }
 
-export function formFromReminder(reminder: Reminder, fallbackDate = todayISO()): FormState {
-  const form = formFromContent(reminder, fallbackDate, reminder.paused)
-  if (reminder.recurrence.kind === 'everyNMonths' && reminder.recurrence.anchorYear == null) {
-    form.anchorYear = String(new Date(reminder.createdAt).getFullYear())
-  }
-  return form
-}
-
-export function formFromTemplate(template: Template, fallbackDate = todayISO()): FormState {
-  const form = formFromContent(template, fallbackDate, false)
-  if (template.recurrence.kind === 'everyNMonths' && template.recurrence.anchorYear == null) {
-    form.anchorYear = String(new Date(template.createdAt).getFullYear())
-  }
-  return form
+// The form for one day of a series: a one-off that starts with the values of the series.
+export function formFromOccurrence(series: Reminder, date: string): FormState {
+  return { ...formFromReminder(series), kind: 'none', date, paused: false }
 }
 
 function whole(value: string): number {
@@ -90,7 +84,8 @@ function whole(value: string): number {
 }
 
 function repeatFields(minutes: number): Pick<FormState, 'repeatEvery' | 'repeatUnit'> {
-  if (minutes > 0 && minutes % 60 === 0) return { repeatEvery: String(minutes / 60), repeatUnit: 'hours' }
+  if (minutes > 0 && minutes % 60 === 0)
+    return { repeatEvery: String(minutes / 60), repeatUnit: 'hours' }
   return { repeatEvery: String(minutes), repeatUnit: 'minutes' }
 }
 
@@ -112,22 +107,14 @@ function recurrenceFromForm(form: FormState): Recurrence {
   }
 }
 
-function payload(form: FormState, paused: boolean): unknown {
-  return {
+export function reminderDraftFromForm(form: FormState): ReminderDraft {
+  return parseReminderDraft({
     name: form.name,
     note: form.note,
     timeLocal: form.timeLocal,
     leadHours: whole(form.leadHours),
     repeatMinutes: repeatMinutesFromForm(form),
     recurrence: recurrenceFromForm(form),
-    paused
-  }
-}
-
-export function reminderDraftFromForm(form: FormState): ReminderDraft {
-  return parseReminderDraft(payload(form, form.paused))
-}
-
-export function templateDraftFromForm(form: FormState): TemplateDraft {
-  return parseTemplateDraft(payload(form, false))
+    paused: form.paused
+  })
 }

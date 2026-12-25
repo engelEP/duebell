@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { buildMonthEntries } from './calendar'
 import type { Reminder } from '../types'
 
-function reminder(overrides: Pick<Reminder, 'id' | 'name' | 'timeLocal' | 'recurrence'> & Partial<Reminder>): Reminder {
+function reminder(
+  overrides: Pick<Reminder, 'id' | 'name' | 'timeLocal' | 'recurrence'> & Partial<Reminder>
+): Reminder {
   return {
     note: null,
     leadHours: 1,
@@ -12,7 +14,9 @@ function reminder(overrides: Pick<Reminder, 'id' | 'name' | 'timeLocal' | 'recur
     notifiedOccurrence: null,
     notifiedSlot: null,
     completedThrough: null,
-    templateId: null,
+    skippedDates: [],
+    seriesId: null,
+    seriesDate: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
     ...overrides
@@ -171,6 +175,34 @@ describe('buildMonthEntries', () => {
       new Date(2026, 10, 10, 9, 0, 0, 0)
     )
     expect(after['2026-11-10']?.[0]?.tone).toBe('done')
+  })
+
+  it('leaves out a skipped day and marks the event that replaces it', () => {
+    const entries = buildMonthEntries(
+      [
+        reminder({
+          id: 'friday',
+          name: 'Transferencias',
+          timeLocal: '09:00',
+          recurrence: { kind: 'weekly', weekdays: [5] },
+          skippedDates: ['2026-11-13']
+        }),
+        reminder({
+          id: 'moved',
+          name: 'Transferencias',
+          timeLocal: '10:00',
+          recurrence: { kind: 'none', date: '2026-11-12' },
+          seriesId: 'friday',
+          seriesDate: '2026-11-13'
+        })
+      ],
+      2026,
+      11,
+      new Date(2026, 10, 9, 12, 0, 0, 0)
+    )
+    expect(entries['2026-11-13']).toBeUndefined()
+    expect(entries['2026-11-12']?.[0]).toMatchObject({ id: 'moved', movedFrom: '2026-11-13' })
+    expect(entries['2026-11-20']?.[0]).toMatchObject({ id: 'friday', movedFrom: null })
   })
 
   it('marks the current occurrence passed after its hour', () => {

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { ActionTooltip } from '@/components/ActionTooltip'
 import { copy } from '@/copy'
-import { monthTitle } from '@/lib/format'
+import { formatDay, monthTitle } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -32,7 +32,7 @@ export function MonthCalendar({
   onNext: () => void
   onToday: () => void
   onDayClick: (iso: string) => void
-  onEntryClick: (id: string) => void
+  onEntryClick: (id: string, iso: string) => void
 }): ReactElement {
   const leading = (new Date(year, month - 1, 1).getDay() + 6) % 7
   const total = daysInMonth(year, month)
@@ -67,16 +67,23 @@ export function MonthCalendar({
         </button>
         <div className="flex max-h-16 flex-col gap-1 overflow-auto">
           {dayEntries.map((entry) => {
-            const label = copy.calendar.entryLabel(entry.time, entry.name, copy.status[entry.tone])
+            const status = copy.calendar.entryLabel(entry.time, entry.name, copy.status[entry.tone])
+            const label = entry.movedFrom
+              ? `${status} · ${copy.occurrence.movedFrom(formatDay(entry.movedFrom))}`
+              : status
             return (
               <ActionTooltip key={`${entry.id}-${entry.time}`} label={label}>
                 <button
                   type="button"
                   aria-label={label}
-                  className={cn('w-full truncate rounded px-1 py-0.5 text-left text-[11px] leading-4', tones[entry.tone])}
+                  className={cn(
+                    'w-full truncate rounded px-1 py-0.5 text-left text-[11px] leading-4',
+                    tones[entry.tone],
+                    entry.movedFrom && 'border border-dashed border-current'
+                  )}
                   onClick={(event) => {
                     event.stopPropagation()
-                    onEntryClick(entry.id)
+                    onEntryClick(entry.id, iso)
                   }}
                 >
                   <span className="font-semibold">{entry.time}</span> {entry.name}
@@ -97,10 +104,22 @@ export function MonthCalendar({
           <Button type="button" variant="outline" size="sm" onClick={onToday}>
             {copy.calendar.today}
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label={copy.calendar.previous} onClick={onPrevious}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={copy.calendar.previous}
+            onClick={onPrevious}
+          >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label={copy.calendar.next} onClick={onNext}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={copy.calendar.next}
+            onClick={onNext}
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -108,7 +127,10 @@ export function MonthCalendar({
       {hasEntries ? null : <p className="text-sm text-muted-foreground">{copy.calendar.empty}</p>}
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border bg-border">
         {copy.weekdays.map((day) => (
-          <div key={day.value} className="bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground">
+          <div
+            key={day.value}
+            className="bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground"
+          >
             {day.short}
           </div>
         ))}
